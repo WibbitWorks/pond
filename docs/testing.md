@@ -2,7 +2,7 @@
 
 TypeScript checks the *shape* of data. Tests check *behavior*: that splits add up, that a non-member gets a 404, that last year's database still migrates. The goal is simple: **a build we ship to users doesn't break because of something we changed.**
 
-Run everything with `pnpm test`. CI runs it, plus the format check, lint, typecheck, build and a dependency audit, on every PR and on `main`. **GitHub doesn't currently stop a merge when that check fails:** `main` requires a pull request, but not a passing check. Wait for it to pass before merging.
+Run everything with `pnpm test`. CI runs it, plus the format check, lint, typecheck, build and a dependency audit, on every PR and on `main`. **A failing or unfinished check blocks the merge:** `main`'s rules require a pull request and a passing `check` reported by GitHub Actions, with no one able to bypass them. A branch doesn't have to be up to date with `main` first, so the check on `main` after a merge is still worth watching. If the CI job is ever renamed, change the rule too, or every pull request will wait for a check that never comes.
 
 ## What we test, and how
 
