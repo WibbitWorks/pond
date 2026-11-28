@@ -162,7 +162,7 @@ The test Pi described in the amendment below, with **made-up data and very littl
 |---|---|
 | First install | Started healthy. Pond published no port, HTTPS answered, and plain HTTP redirected (checked on the Pi itself). Another app on the same machine kept running |
 | Certificate | Exported, copied to a Mac, and its fingerprint matched. Pond was then opened in a browser there. **Whether the browser trusted it without a warning wasn't recorded** |
-| Update from source | One update, with no core database migration. Pond came back healthy with the existing account |
+| Update from source | One update with no core database migration: Pond came back healthy with the existing account. Two later ones changed the database (below) |
 | Backup to the folder | Worked. 409 KB, readable only by user 1000 (and root). The file was copied off the Pi |
 | Backup cost | Slowest health response **2.58 s**; highest server memory seen **402 MB** |
 | Restore | Pond restarted by itself, and a change made after the backup was gone. About 6.6 s from stopping to "A backup was restored", with no error lines in the log output checked |
@@ -174,6 +174,15 @@ How cost was measured: from the Pi, a health request about every quarter second,
 **The passphrase strength stays as it is** (scrypt work factor 18). A pause of a few seconds is acceptable for an occasional or overnight backup.
 
 Against the list above: item 3 is measured for **a very small database on 8 GB of memory** only. Item 4's automatic restart is done; restoring onto a fresh Pi isn't. Item 2 is partly done (a computer, not a phone). **Everything else is untried,** including a 4 GB Pi, amd64, larger data, setup without a code on the Pi, and another device trusting the certificate.
+
+**Two later updates changed the core database** (reported through 2026-11-28), again from source, with Pond running the migration itself as it started:
+
+| Database | Confirmed on the Pi | Not shown by this |
+|---|---|---|
+| Version 6 to 7 (online backups removed) | Healthy at version 7; a new safety copy dated at the update; no error lines in the log output checked; rclone gone; the other app still responding; in the browser, the data was still there and online storage was gone | The Pi had no online storage set up, so removing saved sign-ins wasn't exercised there |
+| Version 7 to 8 (typed usernames removed) | No report that rebuilding the database file failed. The owner confirmed together: healthy at version 8, sign-in and data fine, the Activity log showing, and no unknown typed username on it | The screen never shows such names, so this doesn't show they left the Pi's database; its files weren't searched. **The blocked-attempt summary wasn't confirmed on the Pi.** Both removal and summaries were tested only on a Mac |
+
+These were updates between builds from source, **not between releases,** so item 9 above is still to do.
 
 Found by the trial, and since fixed: the setup code was hard to find (removed), and sign-in locked the name and password at the code step.
 
