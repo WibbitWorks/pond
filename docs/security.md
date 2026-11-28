@@ -70,7 +70,7 @@ Pond holds a household's complete financial picture, plus SSNs and EINs for busi
 
 ## Transport
 
-- Caddy terminates TLS. In v1 it uses Caddy's internal certificate authority for a hostname like `pond.local`, or an IP address. The setup docs will explain how to trust the root certificate on household devices.
+- Caddy terminates TLS. In v1 it uses Caddy's internal certificate authority for a hostname like `pond.local`, or an IP address. `install.md` explains how to trust the root certificate on household devices, and what that trust means.
 - No page or data is served over plain HTTP from the Pi to other devices: plain HTTP is only redirected, both on the HTTPS port and, when HTTPS is on 443, on port 80 (which can be turned off). Between Caddy and Pond it is plain HTTP on Docker's private network. In production, cookies are always `Secure`.
 - HSTS is **off unless turned on** (`POND_HSTS`) and never covers subdomains, because it applies to every port on a host name.
 - Caddy replaces any `X-Forwarded-For` a client sends, so sign-in limits and the audit log use the connecting address.
@@ -97,4 +97,6 @@ Pond makes server-side requests to a URL an admin pastes (the SimpleFIN claim UR
 
 ## Updates
 
-Release images are published to GHCR and signed with cosign; the update docs include the verify step. Pond takes a backup automatically before running new migrations.
+Today Pond is updated by building from source (`install.md`). **Pond takes a safety copy by itself before running new migrations.** Safety copies are not backups.
+
+**Planned for releases (M9b), not built:** images published to GitHub's registry and signed with cosign, with the check explained in the update steps.

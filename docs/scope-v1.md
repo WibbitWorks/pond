@@ -17,7 +17,7 @@
 - Security baseline (`security.md`): passwords + TOTP, encrypted secrets, audit log
 - Home network only; Docker on a Raspberry Pi; SQLite
 - "Update available" notice + one documented update command
-- gloxV brand theme and logo
+- WibbitWorks brand theme and logo
 
 ## Later (do not build in v1)
 
@@ -46,7 +46,7 @@ Each milestone ends with working, tested software.
 
 | # | Milestone | Done when |
 |---|---|---|
-| M0 | Scaffold | Monorepo, lint/test/CI, Docker dev setup, Vue shell with gloxV theme, crypto module, migrations running |
+| M0 | Scaffold | Monorepo, lint/test/CI, Docker dev setup, Vue shell with the brand theme, crypto module, migrations running |
 | M1 | Identity | First-run setup (its setup code was removed in M9a), users, password + TOTP, sessions, Spaces, members, roles, permission middleware with tests, audit log |
 | M2 | Ledger | Manual accounts, transactions, splits (invariant enforced), categories with seeds, transfer links, balance snapshots, transactions UI |
 | M3 | SimpleFIN | Connect via Setup Token, account discovery and Space assignment, scheduled sync, pending reconciliation |
@@ -61,6 +61,6 @@ Each milestone ends with working, tested software.
 
 ## Open items to settle during the build
 
-- The gloxV theme tokens and logo need to be pulled from `~/Sites/gloxV` (M0).
+- ~~Brand theme and logo.~~ Settled 2026-11-20: gloxV had no brand tokens to carry over, so the WibbitWorks palette in `CLAUDE.md` is the source of truth (`decisions.md`).
 - ~~What exactly the Personal Finance pad includes~~ Settled 2026-11-22: monthly category budgets, savings goals, dashboard widgets. See `personal-finance-pad.md`. Bills are a v2 LilyPad and reimbursables are v2 (`future.md`).
 - SimpleFIN's current request limits and history depth, checked against a real account (M3). The protocol page documents no limits; Pond is conservative (a 90-day first pull, 12-hour default interval, manual sync at most every 5 minutes) until this is confirmed with a real account.

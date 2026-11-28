@@ -30,7 +30,7 @@ The original contract was written before any code existed. These changes were ag
 - **Pad data** uses the table API (A8). Tables are `lp_<padId>_<table>`; every table gets `id`, `created_at`, `updated_at` (plus `space_id` for Space-scoped tables) automatically.
 - **Failure isolation.** Repeated handler/job/event failures disable the pad (routes return 503) and write `lilypad.auto_disabled` to the audit log. In tests the JSON boundary guard is always on.
 - **Dev-only pads.** `lilypads/template` is a working example (notes). It is only loaded when `POND_DEV_PADS=true` and `NODE_ENV` is not production; its web code ships in the bundle but does nothing otherwise.
-- **Not built yet:** admin UI for global settings (route exists), account-detail panel and report-page extension points (arrive with M7), core write APIs (A5).
+- **Not built when M5a shipped:** an admin screen for global settings (the route exists) and core write APIs (A5), both **still not built**; report links (built in M7, below); and the account-detail panel (still not built, see "As built (M7)").
 - **Licensing note:** `@pond/sdk` is MIT but imports types from `@pond/shared`, which is part of the AGPL core. Decide before publishing the SDK whether to make those types SDK-owned.
 
 ## As built (M6a): files and password re-check
