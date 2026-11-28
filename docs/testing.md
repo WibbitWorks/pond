@@ -2,7 +2,7 @@
 
 TypeScript checks the *shape* of data. Tests check *behavior*: that splits add up, that a non-member gets a 404, that last year's database still migrates. The goal is simple: **a build we ship to users doesn't break because of something we changed.**
 
-Run everything with `pnpm test`. CI runs it, plus lint, typecheck and build, on every PR, and a failing run blocks the merge.
+Run everything with `pnpm test`. CI runs it, plus the format check, lint, typecheck, build and a dependency audit, on every PR and on `main`. **GitHub doesn't currently stop a merge when that check fails:** `main` requires a pull request, but not a passing check. Wait for it to pass before merging.
 
 ## What we test, and how
 
@@ -12,14 +12,14 @@ Run everything with `pnpm test`. CI runs it, plus lint, typecheck and build, on 
 | **Unit** | Pure logic: money math, rules engine, CSV parsing and column mapping, duplicate detection, transfer matching | Plain Vitest, no database, no fakes needed |
 | **Repository and migration** (the *only* tests that touch SQLite) | That our queries do what the fakes pretend, and that every released schema version upgrades without losing data (`CLAUDE.md` rule 9) | Real in-memory SQLite, kept small; see below |
 | **Component** | Shared UI components in `apps/web/src/components/common` | Vitest + Vue Test Utils. Pages that only compose them need fewer tests. |
-| **End-to-end smoke** (a handful only) | Critical flows in a real browser: setup, sign-in with TOTP, adding a transaction | Playwright, 5 to 10 tests. Slow, so kept small. Planned; adding it needs approval as a new dependency. |
-| **Release gate** (M9) | The shipped image actually works | Before publishing, build for arm64 and amd64, start it, migrate a fixture database, check `/api/health` |
+| **End-to-end smoke** | Critical flows in a real browser | **Not in v1** (`ship-design.md`, decision 11): Playwright would be a large new dependency. Screens are checked by hand in a browser, and the release gate will test the image that ships. |
+| **Release gate** (M9b, not built) | The shipped image actually works | Before publishing, for arm64 and amd64: start the image, load the page and `/api/health`, migrate a database from each earlier schema version, back up, restore and restart. Details in `ship-design.md`. |
 
 ## Mock data, not the database
 
 Functionality tests check what our code *does*, so they don't use a database. They run against mock data:
 
-- **Repositories.** Routes and services never call Drizzle directly. They use small repository interfaces (`UserRepo`, `SpaceRepo`, `SessionRepo`, `AuditRepo`, later `TransactionRepo`, ...) passed in through `AppContext`. The real implementations wrap Drizzle (so `CLAUDE.md` rule 8 still holds: every query goes through Drizzle); tests pass in **in-memory fakes** backed by plain arrays or Maps.
+- **Repositories.** Routes and services never call Drizzle directly. They use small repository interfaces (`UserRepo`, `SpaceRepo`, `SessionRepo`, `AuditRepo`, `TransactionRepo`, ...) passed in through `AppContext`. The real implementations wrap Drizzle (so `CLAUDE.md` rule 8 still holds: every query goes through Drizzle); tests pass in **in-memory fakes** backed by plain arrays or Maps.
 - **Factories.** Test data comes from builders such as `buildUser({ isAdmin: true })`, `buildSpace()`, `buildTransaction({ amountCents: -1250 })`, with sensible defaults and only the fields a test cares about overridden. They live in `apps/server/src/testing/`.
 - **Fixed inputs.** The clock (`ctx.now`), id generator and login-limiter clock are injected, so results are repeatable.
 - **Why this is better here:** tests are faster, and each failure points at our logic and not at SQL or setup.

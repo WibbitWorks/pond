@@ -81,6 +81,8 @@
 
 **lilypad_migrations**: `pad_id`, `name`, `applied_at`
 
+**lilypad_job_runs**: `pad_id`, `job_name`, `space_id`, `last_run_at`. When each scheduled app job last ran in each Space, so a run missed while Pond was off happens once.
+
 Pad settings live in the core settings table as `lp.<padId>.<key>`. LilyPad-owned tables are named `lp_<padId>_<table>` and reference core rows by UUID. They use no foreign keys into core tables, so a LilyPad can be removed cleanly.
 
 ## Core reports
@@ -116,7 +118,7 @@ They can never open the account, its other transactions or its balance.
 | `categories` (Schedule C seeds) | core `categories`; business Spaces get the names without the Schedule C lines |
 | `transactions` (positive amount + income/expense type) | core `transactions` + `splits`, signed cents |
 | `statement_imports` / `statement_lines` | core `import_batches` + review flow (CSV in v1) |
-| `people`, `salary_records` | `lp_business_people`, `lp_business_salary_records` (SSN encrypted, masked) |
+| `people`, `salary_records` | `lp_business_people` (SSN encrypted, masked), `lp_business_pay_records` |
 | `documents` | `lp_business_documents`, files under `/data/files` |
 
 The Business pad's tables: `lp_business_profile` (one per Space), `lp_business_deductions` (categories only partly counted), `lp_business_people`, `lp_business_pay_records` and `lp_business_documents`. They start empty, and nothing is migrated from business_manager.

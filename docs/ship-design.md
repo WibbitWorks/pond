@@ -1,6 +1,6 @@
 # Ship (M9): design
 
-**Status: approved 2026-11-26. M9a is partly built** (see "Built so far"). The amendment at the end (ports, no runner, HTTPS, certificates and the development setup) is approved too. Where it differs from the text above it, the amendment wins.
+**Status: approved 2026-11-26. M9a is built except the licence files** (see "Built so far"). The amendment at the end (ports, no runner, HTTPS, certificates and the development setup) is approved too. Where it differs from the text above it, the amendment wins.
 
 The goal: someone with a Raspberry Pi can install Pond by following one page, use it over `https` at home, and update it with one command without losing data.
 
@@ -28,11 +28,13 @@ As built:
 
 - The install page, `docs/install.md`. Steps outside Pond were checked against official pages on 2026-11-28 where one was found; **Android and Firefox certificate trust aren't confirmed.** Its Pond commands from settings to restore and erase were run on a Mac from a fresh download. **Nobody has followed it from start to finish on a Pi,** which is item 1 of the list below.
 
-Still to build in M9a: licence files and the stale text.
+- Outdated text in the README and the spec docs was corrected (2026-11-28).
 
-## Where things stand
+Still to build in M9a: licence files.
 
-Checked in the code and repository on 2026-11-26:
+## Where things stood before M9a
+
+**History, not the current state** (see "Built so far"). Checked in the code and repository on 2026-11-26:
 
 | Gap | Detail |
 |---|---|
@@ -121,7 +123,7 @@ The design first recommended Node 24 without saying that Node 26 had already bec
 - **Release gate:** for each architecture, start the built image; load the web page and `/api/health`; open a database from each earlier schema version and migrate it; make a backup, restore it and restart; check that the user isn't root. **Nothing is published unless both pass.**
 - Images go to GitHub's registry and are signed with cosign using the workflow's identity, so there is no signing key to store or lose. The signature is recorded in a public log, which is fine for a public project.
 - Actions used by the release workflow are pinned to exact commits.
-- **The owner name** (`DrewPy42`, or a WibbitWorks organization) is built into every install. Changing it later means every user edits their setup, so choose before the first release.
+- **The owner name** is built into every install. Changing it later means every user edits their setup, so confirm it before the first release. The repository now belongs to the WibbitWorks organization; whether images are published under it is still to be confirmed (decision 6).
 
 ### Versions and updating
 
@@ -208,7 +210,7 @@ One-click updates and automatic rollback, a ready-made Pi image with disk encryp
 
 ## What I need from you
 
-- **Do you have a Pi to test on** (a Pi 4 with 4 GB or newer)? Without one, M9a can be built but `1.0.0` shouldn't be released.
+- ~~A Pi to test on.~~ There is one (see the amendment); it has 8 GB, so a 4 GB Pi is still untested.
 - For decision 6, the owner name (still open). It isn't needed until M9b.
 
 ## Docs to change when built

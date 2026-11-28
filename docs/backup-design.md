@@ -1,6 +1,6 @@
 # Backups and restore (M8): design
 
-**Status: approved 2026-11-24. M8a is built (see "As built (M8a)" at the end). M8b is built too (see "As built (M8b)").**
+**Status: approved 2026-11-24. M8a is built (see "As built (M8a)" at the end). M8b was built (see "As built (M8b)") and has since been removed.** This turns `backup-restore.md` into a design that can be built. It keeps that spec's shape and says where I'd change it, and why.
 
 **Changed 2026-11-27: M8b (online backups through rclone) has been removed.** Everything below about rclone and remotes is history. See `simple-setup-design.md`. This turns `backup-restore.md` into a design that can be built. It keeps that spec's shape and says where I'd change it, and why.
 

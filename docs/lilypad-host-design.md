@@ -1,6 +1,6 @@
 # LilyPad host design (M5): proposal for review
 
-**Status: proposal, nothing built yet.** This turns `lilypad-contract.md` into a concrete design for how Pond loads, runs, secures and tests LilyPads. It lists the places where I'd change the contract, and ends with the decisions I need from you.
+**Status: approved 2026-11-22; the host and the Personal Finance pad are built (M5).** Kept as the design record: it was written before the code, so **where it differs from `lilypad-contract.md` or the code, those are right.** Not everything in it was built; for example, the SDK doesn't share Pond's screen components.
 
 ## Decisions so far (2026-11-22)
 
