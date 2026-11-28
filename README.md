@@ -6,6 +6,10 @@ Pond pulls read-only data from your banks through your own SimpleFIN Bridge acco
 
 Status: M0 (scaffold) in progress. See `docs/` for the spec and `docs/scope-v1.md` for what is planned for the first release.
 
+## Install
+
+To run Pond on a Raspberry Pi, see [the install guide](docs/install.md). Pond isn't released yet, so use made-up data.
+
 ## Develop
 
 Requires Node 26+ and pnpm.

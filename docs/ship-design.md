@@ -26,7 +26,9 @@ As built:
 
   Two limits found while building it. A failed sign-in recorded whatever was typed as the username: **fixed since** (see `security.md`, "Sign-in records"), along with summaries of attempts blocked during a wait. What an app records itself still names the app, not the person.
 
-Still to build in M9a: licence files, the install page and the stale text.
+- The install page, `docs/install.md`. Steps outside Pond were checked against official pages on 2026-11-28 where one was found; **Android and Firefox certificate trust aren't confirmed.** Its Pond commands from settings to restore and erase were run on a Mac from a fresh download. **Nobody has followed it from start to finish on a Pi,** which is item 1 of the list below.
+
+Still to build in M9a: licence files and the stale text.
 
 ## Where things stand
 
@@ -189,7 +191,7 @@ Found by the trial, and since fixed: the setup code was hard to find (removed), 
 **Still to do from the trial:**
 
 - ~~Authenticator entries from different installs look the same.~~ Done since: new entries are named `Pond (<address>)`, using the address Pond is reached by, without the port. Entries already saved don't change.
-- **For the install page:** other software on the same computer that can control Docker or act as an administrator, such as an automation or build agent, can read Pond's data, its keys, and Caddy's certificate authority key. With that key it could make certificates that trusting devices accept for **other websites** too. Give Pond a computer where nothing else has that access.
+- Said in the install page since: other software on the same computer that can control Docker or act as an administrator, such as an automation or build agent, can read Pond's data, its keys, and Caddy's certificate authority key. With that key it could make certificates that trusting devices accept for **other websites** too. Give Pond a computer where nothing else has that access.
 
 ## Risks
 
