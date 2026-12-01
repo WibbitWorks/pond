@@ -178,11 +178,33 @@ describe('assign, sync and revoke over HTTP', () => {
    */
   it('revokes a connection', async () => {
     const { admin, conn } = await setup()
-    expect((await admin.client.delete(`/api/connections/${conn.id}`)).status).toBe(200)
+    const res = await admin.client.delete(`/api/connections/${conn.id}`)
+    expect(res.body).toEqual({ ok: true, removed: false }) // it has accounts, so it stays
     expect((await admin.client.get('/api/connections')).body.connections[0]).toMatchObject({
       status: 'revoked',
     })
     expect((await admin.client.post(`/api/connections/${conn.id}/sync`)).status).toBe(409)
+  })
+
+  /**
+   * Function: DELETE /api/connections/:id when nothing was ever found
+   * Inputs:   a connection the bank accepted but couldn't list accounts for, disconnected
+   * Expected: the answer says it was removed, it's gone from the list and from syncing, and
+   *           deleting it again is a plain 404
+   */
+  it('removes a connection that has no accounts', async () => {
+    const env = makeEnv()
+    const admin = await bootstrapAdmin(env)
+    env.simplefin.fail(new SimpleFinError('http_error', 'SimpleFIN answered with status 400.'))
+    const made = await connect(admin.client)
+    expect(made.body.connection).toMatchObject({ accounts: [], lastError: expect.any(String) })
+    const id = made.body.connection.id
+
+    const res = await admin.client.delete(`/api/connections/${id}`)
+    expect(res.body).toEqual({ ok: true, removed: true })
+    expect((await admin.client.get('/api/connections')).body.connections).toEqual([])
+    expect((await admin.client.post(`/api/connections/${id}/sync`)).status).toBe(404)
+    expect((await admin.client.delete(`/api/connections/${id}`)).status).toBe(404)
   })
 
   /**

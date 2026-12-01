@@ -461,6 +461,8 @@ export interface ConnectionRepo {
       Pick<ConnectionRecord, 'label' | 'accessUrlEnc' | 'status' | 'lastSyncedAt' | 'lastError'>
     >,
   ): void
+  /** Only for a connection with no accounts: throws if any account still refers to it. */
+  delete(id: string): void
 }
 
 // ---------- Rules and CSV import (M4) ----------

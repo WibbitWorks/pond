@@ -37,6 +37,7 @@ export const ACTIONS: Record<string, string> = {
   'connection.created': 'Connected a bank',
   'connection.account_assigned': 'Put a bank account in a Space',
   'connection.revoked': 'Disconnected a bank',
+  'connection.removed': 'Removed a disconnected bank from the list',
   'import.committed': 'Imported transactions from a file',
   'backup.created': 'Made a backup',
   'backup.failed': 'A backup failed',
@@ -159,6 +160,7 @@ function details(e: AuditEntryView, names: AuditNames): string {
       break
     case 'connection.created':
     case 'connection.revoked':
+    case 'connection.removed':
       if (text(meta.label)) out.push(text(meta.label))
       break
     case 'import.committed':

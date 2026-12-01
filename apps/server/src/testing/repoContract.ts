@@ -912,6 +912,30 @@ export function repoContract(label: string, make: () => Repos): void {
     })
   })
 
+  describe(`${label}: ConnectionRepo.delete`, () => {
+    /**
+     * Function: connections.delete(id)
+     * Inputs:   two connections, one deleted; then a connection that still has an account
+     * Expected: the deleted one is gone from findById and list, the other is untouched; a
+     *           connection with an account can't be deleted (the account would be orphaned)
+     */
+    it('deletes a connection that has no accounts, and refuses one that does', () => {
+      const r = ledgerWorld()
+      r.users.create(buildUser({ id: 'adm', username: 'adm', isAdmin: true }))
+      for (const id of ['c1', 'c2'])
+        r.connections.create({ id, label: id, accessUrlEnc: 'v1:a:b', createdBy: 'adm' })
+      r.connections.delete('c1')
+      expect(r.connections.findById('c1')).toBeUndefined()
+      expect(r.connections.list().map((c) => c.id)).toEqual(['c2'])
+
+      r.accounts.create(
+        buildAccount({ id: 'A3', name: 'Synced', primarySpaceId: 'S1', connectionId: 'c2' }),
+      )
+      expect(() => r.connections.delete('c2')).toThrow()
+      expect(r.connections.findById('c2')).toBeDefined()
+    })
+  })
+
   describe(`${label}: ConnectionRepo and synced accounts`, () => {
     const withUser = () => {
       const r = ledgerWorld()

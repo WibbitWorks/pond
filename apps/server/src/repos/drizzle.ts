@@ -550,6 +550,7 @@ export function createDrizzleRepos(
           .set({ ...patch, updatedAt: iso() })
           .where(eq(connections.id, id))
           .run(),
+      delete: (id) => void db.delete(connections).where(eq(connections.id, id)).run(),
     },
 
     accounts: {

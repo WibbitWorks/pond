@@ -11,7 +11,7 @@ import {
   connectionView,
   discoverAccounts,
   listConnections,
-  revokeConnection,
+  disconnectConnection,
   syncConnection,
   toLedgerError,
   type SyncDeps,
@@ -106,8 +106,8 @@ export function connectionsRouter(ctx: AppContext): Router {
   r.delete(
     '/:connectionId',
     run((req, res) => {
-      revokeConnection(deps, actor(req), String(req.params.connectionId))
-      res.json({ ok: true })
+      const removed = disconnectConnection(deps, actor(req), String(req.params.connectionId))
+      res.json({ ok: true, removed })
     }),
   )
 

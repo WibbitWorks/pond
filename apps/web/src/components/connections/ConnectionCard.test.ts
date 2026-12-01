@@ -105,4 +105,30 @@ describe('<ConnectionCard :connection />', () => {
     expect(apiMock).toHaveBeenCalledWith('/api/connections/c1', { method: 'DELETE' })
     expect(w.emitted('removed')).toBeTruthy()
   })
+
+  /**
+   * Function: ConnectionCard (what disconnecting can and can't do)
+   * Inputs:   a live connection, then a disconnected one with no accounts, then a disconnected one
+   *           that still has accounts
+   * Expected: the live one says SimpleFIN must also be told, in the person's own account; the
+   *           empty disconnected one offers "Remove from list" (DELETE, then "removed"); the one with
+   *           accounts offers no removal and says its history is kept
+   */
+  it('explains disconnecting, and lets an empty disconnected bank be removed', async () => {
+    const live = mountCard(connection())
+    expect(live.text()).toContain("SimpleFIN doesn't let apps cancel it")
+
+    apiMock.mockResolvedValue({ ok: true, removed: true })
+    const empty = mountCard(connection({ status: 'revoked', accounts: [] }))
+    const remove = empty.findAll('button').find((b) => b.text() === 'Remove from list')!
+    expect(empty.findAll('button').some((b) => /disconnect/i.test(b.text()))).toBe(false)
+    await remove.trigger('click')
+    await flushPromises()
+    expect(apiMock).toHaveBeenCalledWith('/api/connections/c1', { method: 'DELETE' })
+    expect(empty.emitted('removed')).toBeTruthy()
+
+    const kept = mountCard(connection({ status: 'revoked' }))
+    expect(kept.findAll('button').some((b) => b.text() === 'Remove from list')).toBe(false)
+    expect(kept.text()).toContain('already imported is kept')
+  })
 })
