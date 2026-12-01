@@ -19,6 +19,7 @@ import type { SimpleFinAccount, SimpleFinClient } from '../simplefin/types.js'
 import { SimpleFinError } from '../simplefin/types.js'
 import { applyRulesToTransaction } from '../rules/service.js'
 import { epochToDate, planSync, toIncoming } from './plan.js'
+import { checkRequestBudget, recordRequest } from './budget.js'
 
 /**
  * SimpleFIN connection and sync logic (docs/architecture.md, "SimpleFIN sync flow"). Data goes
@@ -34,8 +35,11 @@ export interface SyncDeps extends Deps {
   timeZone: string
 }
 
-/** How far back the first sync reaches. Re-check against a real account (scope-v1.md open item). */
-export const FIRST_SYNC_DAYS = 90
+/**
+ * SimpleFIN answers a request for at most 90 days, so Pond never asks for more than 89: the first
+ * sync reaches this far back, and so does a sync after a long gap (older history is then missed).
+ */
+export const FIRST_SYNC_DAYS = 89
 /** Later syncs re-read this much overlap so late-posting and changed transactions are caught. */
 export const OVERLAP_DAYS = 14
 /** A person pressing "Sync now" repeatedly would burn SimpleFIN's request allowance. */
@@ -148,6 +152,8 @@ export async function discoverAccounts(
 ): Promise<DiscoveryResult> {
   const conn = requireConnection(d, connectionId)
   if (conn.status === 'revoked' || !conn.accessUrlEnc) throw new LedgerError(409, 'revoked')
+  checkRequestBudget(d, conn.id, 'manual')
+  recordRequest(d, conn.id)
   const result = await d.client.fetchAccounts(d.crypto.decrypt(conn.accessUrlEnc), {
     balancesOnly: true,
   })
@@ -250,7 +256,10 @@ export function disconnectConnection(d: Deps, actor: Actor, connectionId: string
     // The error that came with a failed connection means nothing once it is disconnected.
     d.repos.connections.update(c.id, { status: 'revoked', accessUrlEnc: null, lastError: null })
     for (const a of accounts) d.repos.accounts.update(a.id, { syncEnabled: false })
-    if (accounts.length === 0) d.repos.connections.delete(c.id)
+    if (accounts.length === 0) {
+      d.repos.connections.delete(c.id)
+      d.repos.settings.deleteByPrefix(`simplefin.requests.${c.id}`)
+    }
   })
   const removed = accounts.length === 0
   // A second call on one already disconnected only removes it; it isn't disconnected twice.
@@ -414,14 +423,25 @@ export async function syncConnection(
       })
     }
   }
+  checkRequestBudget(d, conn.id, opts.manual ? 'manual' : 'scheduled')
 
   const s = emptySummary()
-  const start = conn.lastSyncedAt
+  const farthest = new Date(now.getTime() - FIRST_SYNC_DAYS * DAY)
+  const wanted = conn.lastSyncedAt
     ? new Date(Date.parse(conn.lastSyncedAt) - OVERLAP_DAYS * DAY)
-    : new Date(now.getTime() - FIRST_SYNC_DAYS * DAY)
+    : farthest
+  // After a long gap the window would pass SimpleFIN's 90 days; start at the farthest it allows.
+  const tooFar = wanted < farthest
+  const start = tooFar ? farthest : wanted
+  if (tooFar) {
+    s.warnings.push(
+      "It had been a long time since the last sync, so SimpleFIN couldn't send everything. Older transactions can be added from a file.",
+    )
+  }
   const nowEpoch = Math.floor(now.getTime() / 1000)
 
   let result
+  recordRequest(d, conn.id)
   try {
     result = await d.client.fetchAccounts(d.crypto.decrypt(conn.accessUrlEnc), {
       startDate: start,
@@ -487,7 +507,13 @@ export async function syncAll(d: SyncDeps): Promise<Record<string, SyncSummary>>
     try {
       out[c.id] = await syncConnection(d, c.id)
     } catch (e) {
-      out[c.id] = { ...emptySummary(), ok: false, error: e instanceof Error ? e.message : 'failed' }
+      // A refusal such as the daily limit carries a sentence meant for people.
+      const text = e instanceof LedgerError ? e.extra.message : undefined
+      out[c.id] = {
+        ...emptySummary(),
+        ok: false,
+        error: typeof text === 'string' ? text : e instanceof Error ? e.message : 'failed',
+      }
     }
   }
   return out

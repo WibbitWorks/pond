@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createHttpSimpleFinClient } from './client'
+import { createHttpSimpleFinClient, plainText } from './client'
 import { SimpleFinError } from './types'
 
 /** A fake `fetch` that records requests and answers with scripted responses. No network. */
@@ -115,5 +115,61 @@ describe('SimpleFIN HTTP client: fetchAccounts(accessUrl, options)', () => {
     expect(await codeOf(f(403))).toBe('auth_failed')
     expect(await codeOf(f(500))).toBe('http_error')
     expect(await codeOf(f(200, '<html>'))).toBe('bad_response')
+  })
+})
+
+describe('SimpleFIN HTTP client: what it says when SimpleFIN refuses', () => {
+  const messageOf = async (status: number, body: string) => {
+    const { fetchImpl } = fakeFetch([{ status, body }])
+    try {
+      await createHttpSimpleFinClient({ fetchImpl }).fetchAccounts(ACCESS, {})
+    } catch (e) {
+      return e instanceof SimpleFinError ? e.message : 'other'
+    }
+    return 'no error'
+  }
+
+  /**
+   * Function: fetchAccounts, a refusal other than 402 and 403
+   * Inputs:   400 with a plain sentence; 400 with markup; 400 with no body; 500 with an address
+   *           carrying credentials; 400 with a very long body
+   * Expected: the status and the cleaned text; markup, addresses and control characters are gone;
+   *           no body keeps the old wording; the text is capped at 200 characters
+   */
+  it('shows the status and a cleaned copy of the answer', async () => {
+    expect(await messageOf(400, 'Bad date range')).toBe(
+      'SimpleFIN answered with status 400: Bad date range',
+    )
+    expect(await messageOf(400, '<html><b>Bad</b>\n<script>alert(1)</script> range</html>')).toBe(
+      'SimpleFIN answered with status 400: Bad range',
+    )
+    expect(await messageOf(400, '')).toBe('SimpleFIN answered with status 400.')
+    const leaky = await messageOf(500, `failed for ${ACCESS}/accounts?x=1 sorry`)
+    expect(leaky).toBe('SimpleFIN answered with status 500: failed for sorry')
+    expect(leaky).not.toContain('pw')
+    const long = await messageOf(400, 'x'.repeat(5000))
+    expect(long.length).toBeLessThan(260)
+    expect(long.endsWith('…')).toBe(true)
+  })
+
+  /**
+   * Function: fetchAccounts, 402 and 403
+   * Inputs:   a body on each
+   * Expected: Pond's own wording, unchanged, with nothing from the body
+   */
+  it('keeps its own wording for 402 and 403', async () => {
+    expect(await messageOf(402, 'secret')).toBe(
+      'SimpleFIN says payment is required for this account.',
+    )
+    expect(await messageOf(403, 'secret')).toContain('rejected our access')
+  })
+
+  /**
+   * Function: plainText(raw)
+   * Inputs:   text with control characters and extra spaces
+   * Expected: one line, single spaces
+   */
+  it('turns control characters and runs of spaces into single spaces', () => {
+    expect(plainText('a\u0000b \n\t  c')).toBe('a b c')
   })
 })

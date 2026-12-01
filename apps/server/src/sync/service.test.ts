@@ -4,6 +4,7 @@ import { createRule } from '../rules/service'
 import { SimpleFinError } from '../simplefin/types'
 import { noon, sfAccount, sfTxn } from '../testing/fakeSimpleFin'
 import { SPACE, TOKEN, makeSyncWorld } from '../testing/syncWorld'
+import { MANUAL_REQUEST_LIMIT, SCHEDULED_REQUEST_LIMIT } from './budget'
 import {
   FIRST_SYNC_DAYS,
   MANUAL_SYNC_MIN_SECONDS,
@@ -293,7 +294,7 @@ describe('syncConnection: upsert and balances (steps 3, 4 and 6)', () => {
    * Expected: first asks for pending transactions from 90 days back; the next asks from 14 days
    *           before the last sync (overlap), pending included
    */
-  it('asks for 90 days the first time, then 14 days of overlap', async () => {
+  it('asks for 89 days the first time, then 14 days of overlap', async () => {
     const w = makeSyncWorld()
     const id = await w.connect([checking([])])
     w.assign(id, 'ACT-1', 'HOME')
@@ -978,5 +979,147 @@ describe('bank sync and archived Spaces', () => {
     w.bank.returns([checking(), second])
     await syncConnection(w.deps, id)
     expect(w.repos.transactions.countForAccount(account)).toBe(1)
+  })
+})
+
+describe('SimpleFIN request budget and fetch window', () => {
+  const retryAt = async (p: Promise<unknown>) => {
+    try {
+      await p
+    } catch (e) {
+      return e instanceof LedgerError ? (e.extra.retryAt as string) : 'other'
+    }
+    return 'no error'
+  }
+
+  /**
+   * Function: syncConnection(deps, id, { manual: true }) with the daily request budget
+   * Inputs:   one request to connect, then manual syncs five minutes apart until one is refused
+   * Expected: the 12th request in a day is refused with "daily_limit" and a retry time one day
+   *           after the first; no request reaches the bank; a scheduled sync (limit 20) still runs
+   */
+  it('stops manual syncs at 12 requests in 24 hours but leaves room for the schedule', async () => {
+    const w = makeSyncWorld()
+    const id = await w.connect([checking([])]) // request 1 (listing the accounts)
+    w.assign(id, 'ACT-1', 'HOME')
+    w.bank.returns([checking([])])
+    const first = w.deps.now().toISOString()
+    for (let i = 1; i < MANUAL_REQUEST_LIMIT; i++) {
+      w.advance((MANUAL_SYNC_MIN_SECONDS + 1) * 1000)
+      expect((await syncConnection(w.deps, id, { manual: true })).ok).toBe(true)
+    }
+    const fetches = w.bank.fetches.length
+    w.advance((MANUAL_SYNC_MIN_SECONDS + 1) * 1000)
+    const refused = syncConnection(w.deps, id, { manual: true })
+    expect(await retryAt(refused)).toBe(
+      new Date(Date.parse(first) + 24 * 60 * 60 * 1000).toISOString(),
+    )
+    expect(await codeOf(syncConnection(w.deps, id, { manual: true }))).toBe('daily_limit')
+    expect(w.bank.fetches).toHaveLength(fetches) // a refused sync makes no request
+    expect((await syncConnection(w.deps, id)).ok).toBe(true) // scheduled: 12 of 20
+  })
+
+  /**
+   * Function: syncConnection(deps, id) (scheduled) and the 24-hour window
+   * Inputs:   scheduled syncs until refused; then a day passes
+   * Expected: refused after 20 requests; allowed again once the old requests are a day old
+   */
+  it('stops scheduled syncs at 20 requests and recovers as requests age out', async () => {
+    const w = makeSyncWorld()
+    const id = await w.connect([checking([])])
+    w.assign(id, 'ACT-1', 'HOME')
+    w.bank.returns([checking([])])
+    for (let i = 1; i < SCHEDULED_REQUEST_LIMIT; i++) await syncConnection(w.deps, id)
+    expect(await codeOf(syncConnection(w.deps, id))).toBe('daily_limit')
+    w.advance(DAY + 1000)
+    expect((await syncConnection(w.deps, id)).ok).toBe(true)
+  })
+
+  /**
+   * Function: the budget per connection, and across restarts
+   * Inputs:   one connection uses its allowance; a second connection syncs; the counts are
+   *           read back from settings by a fresh call
+   * Expected: the second is unaffected; the count is kept in settings (so a restart keeps it)
+   */
+  it('counts each connection separately and keeps the count in settings', async () => {
+    const w = makeSyncWorld()
+    const a = await w.connect([checking([])])
+    const b = await w.connect([checking([])])
+    w.assign(a, 'ACT-1', 'HOME')
+    w.bank.returns([checking([])])
+    for (let i = 1; i < SCHEDULED_REQUEST_LIMIT; i++) await syncConnection(w.deps, a)
+    expect(await codeOf(syncConnection(w.deps, a))).toBe('daily_limit')
+    expect(w.repos.settings.get('global', '', `simplefin.requests.${a}`)).toHaveLength(
+      SCHEDULED_REQUEST_LIMIT,
+    )
+    expect(w.repos.settings.get('global', '', `simplefin.requests.${b}`)).toHaveLength(1)
+    expect(await codeOf(discoverAccounts(w.deps, a))).toBe('daily_limit')
+  })
+
+  /**
+   * Function: syncAll(deps) when a connection is over its budget
+   * Inputs:   a connection with 20 requests today
+   * Expected: its entry is not ok and carries the sentence meant for people, not the code
+   */
+  it('reports the daily limit in plain words from the scheduled run', async () => {
+    const w = makeSyncWorld()
+    const id = await w.connect([checking([])])
+    w.assign(id, 'ACT-1', 'HOME')
+    w.bank.returns([checking([])])
+    for (let i = 1; i < SCHEDULED_REQUEST_LIMIT; i++) await syncConnection(w.deps, id)
+    const out = await syncAll(w.deps)
+    expect(out[id]!.ok).toBe(false)
+    expect(out[id]!.error).toMatch(/about 24 times a day\. Try again after \d/)
+  })
+
+  /**
+   * Function: syncConnection(deps, id), the start date after a long gap
+   * Inputs:   the last sync was 120 days ago
+   * Expected: the request starts 89 days back, not 120 (SimpleFIN's window is 90 days) and the
+   *           result says older history couldn't be fetched
+   */
+  it('never asks SimpleFIN for more than 89 days, and says so after a long gap', async () => {
+    const w = makeSyncWorld()
+    const id = await w.connect([checking([])])
+    w.assign(id, 'ACT-1', 'HOME')
+    w.bank.returns([checking([])])
+    await syncConnection(w.deps, id)
+    w.advance(120 * DAY)
+    const s = await syncConnection(w.deps, id)
+    expect(w.bank.fetches.at(-1)!.opts.startDate!.getTime()).toBe(
+      w.deps.now().getTime() - FIRST_SYNC_DAYS * DAY,
+    )
+    expect(s.warnings.join(' ')).toContain('long time since the last sync')
+  })
+
+  /**
+   * Function: syncConnection(deps, id), a gap just under the limit
+   * Inputs:   the last sync was 70 days ago (70 + 14 overlap = 84 days, within 89)
+   * Expected: the usual 14 days of overlap and no warning
+   */
+  it('keeps the normal overlap when the gap is small enough', async () => {
+    const w = makeSyncWorld()
+    const id = await w.connect([checking([])])
+    w.assign(id, 'ACT-1', 'HOME')
+    w.bank.returns([checking([])])
+    await syncConnection(w.deps, id)
+    const last = w.deps.now().getTime()
+    w.advance(70 * DAY)
+    const s = await syncConnection(w.deps, id)
+    expect(w.bank.fetches.at(-1)!.opts.startDate!.getTime()).toBe(last - OVERLAP_DAYS * DAY)
+    expect(s.warnings).toEqual([])
+  })
+
+  /**
+   * Function: disconnectConnection removing an empty connection
+   * Inputs:   a connection with no accounts and some counted requests
+   * Expected: the connection is removed and so are its request counts
+   */
+  it('forgets the request counts of a removed connection', async () => {
+    const w = makeSyncWorld()
+    const id = await w.connect([])
+    expect(w.repos.settings.get('global', '', `simplefin.requests.${id}`)).toHaveLength(1)
+    disconnectConnection(w.deps, w.admin, id)
+    expect(w.repos.settings.get('global', '', `simplefin.requests.${id}`)).toBeUndefined()
   })
 })

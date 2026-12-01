@@ -5,6 +5,29 @@ import { SimpleFinError, type FetchOptions, type SimpleFinClient } from './types
 const MAX_BYTES = 20 * 1024 * 1024
 type FetchLike = typeof fetch
 
+/**
+ * What SimpleFIN said when it refused, made safe to show: markup, control characters and web
+ * addresses are removed (an address could carry credentials) and the length is capped.
+ */
+export function plainText(raw: string, max = 200): string {
+  const t = raw
+    .replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/[a-z][a-z0-9+.-]*:\/\/\S*/gi, '')
+    .replace(/\p{Cc}/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+  return t.length > max ? `${t.slice(0, max).trimEnd()}…` : t
+}
+
+/** The message for a refusal Pond has no special wording for. */
+export function refusal(status: number, body: string): string {
+  const said = plainText(body)
+  return said
+    ? `SimpleFIN answered with status ${status}: ${said}`
+    : `SimpleFIN answered with status ${status}.`
+}
+
 /** The real SimpleFIN client, using Node's built-in fetch (no extra dependency). */
 export function createHttpSimpleFinClient(
   opts: { fetchImpl?: FetchLike; timeoutMs?: number } = {},
@@ -45,8 +68,7 @@ export function createHttpSimpleFinClient(
           'SimpleFIN rejected the token. It may be wrong or already used. If you did not use it yourself, disable it in your SimpleFIN account.',
         )
       }
-      if (status !== 200)
-        throw new SimpleFinError('http_error', `SimpleFIN answered with status ${status}.`)
+      if (status !== 200) throw new SimpleFinError('http_error', refusal(status, text))
       const accessUrl = text.trim()
       assertSafeUrl(accessUrl) // must be a public https URL
       splitAccessUrl(accessUrl) // must carry credentials
@@ -74,8 +96,7 @@ export function createHttpSimpleFinClient(
           'auth_failed',
           'SimpleFIN rejected our access. It may have been revoked; connect again.',
         )
-      if (status !== 200)
-        throw new SimpleFinError('http_error', `SimpleFIN answered with status ${status}.`)
+      if (status !== 200) throw new SimpleFinError('http_error', refusal(status, text))
       let json: unknown
       try {
         json = JSON.parse(text)
