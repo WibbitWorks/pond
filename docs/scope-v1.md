@@ -63,4 +63,4 @@ Each milestone ends with working, tested software.
 
 - ~~Brand theme and logo.~~ Settled 2026-11-20: gloxV had no brand tokens to carry over, so the WibbitWorks palette in `CLAUDE.md` is the source of truth (`decisions.md`).
 - ~~What exactly the Personal Finance pad includes~~ Settled 2026-11-22: monthly category budgets, savings goals, dashboard widgets. See `personal-finance-pad.md`. Bills are a v2 LilyPad and reimbursables are v2 (`future.md`).
-- SimpleFIN's current request limits and history depth, checked against a real account (M3). The protocol page documents no limits; Pond is conservative (a 90-day first pull, 12-hour default interval, manual sync at most every 5 minutes) until this is confirmed with a real account.
+- SimpleFIN's request limits, checked against a real account (M3). SimpleFIN's developer guide (read 2026-12-01) expects about 24 requests a day per connection and answers at most 90 days at a time. Pond stays inside both: an 89-day window and a per-connection budget of 12 manual or 20 scheduled requests in 24 hours (`simplefin-setup-design.md`). Still to confirm with a real account: that these numbers are comfortable in daily use.
