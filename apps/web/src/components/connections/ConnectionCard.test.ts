@@ -131,4 +131,50 @@ describe('<ConnectionCard :connection />', () => {
     expect(kept.findAll('button').some((b) => b.text() === 'Remove from list')).toBe(false)
     expect(kept.text()).toContain('already imported is kept')
   })
+
+  /**
+   * Function: ConnectionCard (linked, but the account list didn't come back)
+   * Inputs:   an active connection with no accounts and an error; then Try again clicked
+   * Expected: shows "Connected, couldn't list the accounts", the reason, that no new token is
+   *           needed, and no Sync now; Try again sends POST /api/connections/c1/discover and tells
+   *           the parent to refresh; there is no "Find new accounts" button
+   */
+  it('keeps a connection whose account list failed, and offers Try again', async () => {
+    apiMock.mockResolvedValue({
+      discovery: { found: 2, added: 2 },
+      connection: connection(),
+    })
+    const w = mountCard(
+      connection({ accounts: [], lastError: 'SimpleFIN answered with status 400: Bad request' }),
+    )
+    expect(w.text()).toContain("Connected, couldn't list the accounts")
+    expect(w.text()).toContain('status 400: Bad request')
+    expect(w.text()).toContain("don't need a new token")
+    const buttons = () => w.findAll('button').map((b) => b.text())
+    expect(buttons().some((t) => t.includes('Sync now'))).toBe(false)
+    expect(buttons().some((t) => t.includes('Find new accounts'))).toBe(false)
+    await w
+      .findAll('button')
+      .find((b) => b.text().includes('Try again'))!
+      .trigger('click')
+    await flushPromises()
+    expect(apiMock).toHaveBeenCalledWith('/api/connections/c1/discover', {
+      method: 'POST',
+      body: {},
+    })
+    expect(w.text()).toContain('2 accounts found')
+    expect(w.emitted('changed')).toBeTruthy()
+  })
+
+  /**
+   * Function: ConnectionCard (accounts present)
+   * Inputs:   an active connection with accounts
+   * Expected: offers Sync now, not Try again or "Find new accounts"
+   */
+  it('offers Sync now, and no separate button to find accounts, once accounts exist', () => {
+    const w = mountCard(connection())
+    const texts = w.findAll('button').map((b) => b.text())
+    expect(texts.some((t) => t.includes('Sync now'))).toBe(true)
+    expect(texts.some((t) => t.includes('Try again') || t.includes('Find new'))).toBe(false)
+  })
 })

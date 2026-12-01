@@ -6,11 +6,19 @@ import { FormDialog } from '../common'
 import { useAction } from '../../composables/useAction'
 
 /**
- * Paste a SimpleFIN Setup Token to connect a bank. The token is single-use: the server exchanges
- * it once, stores the resulting access encrypted, and we clear it from this form right away.
+ * Paste a SimpleFIN Setup Token to link one SimpleFIN account (docs/simplefin-setup-design.md).
+ * The token is single-use: the server exchanges it once, stores the resulting access encrypted,
+ * and we clear it from this form right away. The name says whose SimpleFIN login it is.
  */
 const open = defineModel<boolean>({ required: true })
-const emit = defineEmits<{ connected: [connection: ConnectionView] }>()
+/** True when no SimpleFIN account is linked yet, so a plain name can be filled in. */
+const props = defineProps<{ first: boolean }>()
+export interface ConnectResult {
+  connection: ConnectionView
+  /** How many bank accounts SimpleFIN listed, or null when listing them failed. */
+  found: number | null
+}
+const emit = defineEmits<{ connected: [result: ConnectResult] }>()
 
 const { busy, error, run } = useAction()
 const token = ref('')
@@ -19,13 +27,13 @@ const label = ref('')
 watch(open, (isOpen) => {
   if (!isOpen) return
   token.value = ''
-  label.value = ''
+  label.value = props.first ? 'SimpleFIN' : ''
   error.value = ''
 })
 
 async function connect() {
   const r = await run(() =>
-    api<{ connection: ConnectionView }>('/api/connections', {
+    api<{ connection: ConnectionView; discovery: { found: number } | null }>('/api/connections', {
       method: 'POST',
       body: { setupToken: token.value.trim(), label: label.value.trim() },
     }),
@@ -33,7 +41,7 @@ async function connect() {
   token.value = '' // never keep it around
   if (r) {
     open.value = false
-    emit('connected', r.connection)
+    emit('connected', { connection: r.connection, found: r.discovery?.found ?? null })
   }
 }
 </script>
@@ -41,39 +49,40 @@ async function connect() {
 <template>
   <FormDialog
     v-model="open"
-    title="Connect a bank"
-    submit-label="Connect"
+    title="Connect SimpleFIN"
+    submit-label="Connect SimpleFIN"
     :busy="busy"
     :error="error"
     :submit-disabled="token.trim().length < 8 || !label.trim()"
     @submit="connect"
   >
     <p class="text-body-2 mb-4">
-      Pond reads your accounts through your own
+      One setup token links one SimpleFIN account, with every bank you've added to it. Create the
+      token in
       <a
         href="https://bridge.simplefin.org/simplefin/create"
         target="_blank"
         rel="noopener noreferrer"
-        >SimpleFIN Bridge</a
+        >SimpleFIN</a
       >
-      account (read-only; it can't move money). Create a Setup Token there and paste it below. A
-      token works once.
+      and paste it below. A token works once.
     </p>
     <v-text-field
       v-model="label"
-      label="Name for this connection"
-      hint="For example: Chase and Ally"
+      label="Whose SimpleFIN account is this?"
+      hint="For example: Andrew, or Sam's business"
       persistent-hint
-      autofocus
+      :autofocus="!first"
     />
     <v-textarea
       v-model="token"
-      label="SimpleFIN Setup Token"
+      label="SimpleFIN setup token"
       rows="3"
       auto-grow
       autocomplete="off"
       spellcheck="false"
       class="mt-2"
+      :autofocus="first"
     />
   </FormDialog>
 </template>

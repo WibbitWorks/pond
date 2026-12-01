@@ -5,7 +5,7 @@ import { api } from '../../api'
 import { useAction } from '../../composables/useAction'
 import { useSpacesStore } from '../../stores/spaces'
 
-/** One bank connection: its status, its accounts (with a Space for each), and sync controls. */
+/** One SimpleFIN account: its status, its bank accounts (with a Space for each), and sync controls. */
 const props = defineProps<{ connection: ConnectionView }>()
 const emit = defineEmits<{ changed: [connection?: ConnectionView]; removed: [] }>()
 
@@ -23,7 +23,17 @@ const itemsFor = (a: ConnectionAccountView) =>
   a.primarySpaceId && !spaces.spaces.some((s) => s.id === a.primarySpaceId)
     ? [...spaceItems.value, { title: 'In an archived Space', value: a.primarySpaceId }]
     : spaceItems.value
+/** Linked, but SimpleFIN's list of accounts never came back (or came back empty). */
+const noAccounts = computed(
+  () => props.connection.status !== 'revoked' && props.connection.accounts.length === 0,
+)
 const status = computed(() => {
+  if (props.connection.status === 'active' && noAccounts.value)
+    return {
+      text: props.connection.lastError ? "Connected, couldn't list the accounts" : 'Connected',
+      color: props.connection.lastError ? 'warning' : 'secondary',
+      icon: props.connection.lastError ? 'mdi-alert-outline' : 'mdi-check-circle-outline',
+    }
   switch (props.connection.status) {
     case 'active':
       return { text: 'Connected', color: 'secondary', icon: 'mdi-check-circle-outline' }
@@ -85,7 +95,7 @@ async function sync() {
 async function refreshAccounts() {
   notice.value = ''
   const r = await run(() =>
-    api<{ discovery: { added: number }; connection: ConnectionView }>(
+    api<{ discovery: { found: number; added: number }; connection: ConnectionView }>(
       `/api/connections/${props.connection.id}/discover`,
       {
         method: 'POST',
@@ -94,9 +104,9 @@ async function refreshAccounts() {
     ),
   )
   if (r) {
-    notice.value = r.discovery.added
-      ? `${r.discovery.added} new account(s) found.`
-      : 'No new accounts.'
+    notice.value = r.discovery.found
+      ? `${r.discovery.found} account${r.discovery.found === 1 ? '' : 's'} found. Choose a Space for each one you want Pond to track.`
+      : 'SimpleFIN has no accounts for this login yet. Add your banks in SimpleFIN, then try again.'
     emit('changed', r.connection)
   }
 }
@@ -191,12 +201,33 @@ async function disconnect() {
           </tr>
         </tbody>
       </v-table>
+      <p v-else-if="live" class="text-medium-emphasis">
+        {{
+          connection.lastError
+            ? "Your SimpleFIN access is saved, so you don't need a new token. Try again in a moment."
+            : 'No accounts yet. Add your banks in SimpleFIN, then try again.'
+        }}
+      </p>
       <p v-else class="text-medium-emphasis">No accounts found yet.</p>
     </v-card-text>
 
     <v-card-actions v-if="live" class="px-4 pb-3">
-      <v-btn color="primary" prepend-icon="mdi-sync" :loading="busy" @click="sync">Sync now</v-btn>
-      <v-btn variant="text" :disabled="busy" @click="refreshAccounts">Find new accounts</v-btn>
+      <v-btn
+        v-if="!noAccounts"
+        color="primary"
+        prepend-icon="mdi-sync"
+        :loading="busy"
+        @click="sync"
+        >Sync now</v-btn
+      >
+      <v-btn
+        v-else
+        color="primary"
+        prepend-icon="mdi-refresh"
+        :loading="busy"
+        @click="refreshAccounts"
+        >Try again</v-btn
+      >
       <v-spacer />
       <v-btn
         variant="text"
