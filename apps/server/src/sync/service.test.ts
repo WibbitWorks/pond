@@ -13,7 +13,7 @@ import {
   discoverAccounts,
   guessAccountType,
   listConnections,
-  revokeConnection,
+  disconnectConnection,
   syncAll,
   syncConnection,
 } from './service'
@@ -718,7 +718,7 @@ describe('syncConnection: errors, limits and safety (step 7)', () => {
 
 describe('revokeConnection, listConnections and syncAll', () => {
   /**
-   * Function: revokeConnection(deps, actor, connectionId)
+   * Function: disconnectConnection(deps, actor, connectionId)
    * Inputs:   a connection with a syncing account, revoked
    * Expected: status "revoked", Access URL cleared, account syncing off but history kept, audited;
    *           syncing a revoked connection gives "revoked" (409)
@@ -729,7 +729,7 @@ describe('revokeConnection, listConnections and syncAll', () => {
     const acct = w.assign(id, 'ACT-1', 'HOME')
     w.bank.returns([checking()])
     await syncConnection(w.deps, id)
-    revokeConnection(w.deps, w.admin, id)
+    disconnectConnection(w.deps, w.admin, id)
     expect(w.repos.connections.findById(id)).toMatchObject({
       status: 'revoked',
       accessUrlEnc: null,
@@ -738,6 +738,76 @@ describe('revokeConnection, listConnections and syncAll', () => {
     expect(w.repos.transactions.countForAccount(acct)).toBe(1)
     expect(w.repos.audit.list({ limit: 50 }).map((a) => a.action)).toContain('connection.revoked')
     expect(await codeOf(syncConnection(w.deps, id))).toBe('revoked')
+  })
+
+  /**
+   * Function: disconnectConnection(deps, actor, connectionId)
+   * Inputs:   a connection whose accounts were found, then a bank that answered with an error
+   *           (so its last error says so), disconnected while it still has accounts
+   * Expected: it stays as "revoked" so its accounts and history aren't orphaned, but the stale
+   *           error is cleared
+   */
+  it('keeps a connection that has accounts, without its old error', async () => {
+    const w = makeSyncWorld()
+    const id = await w.connect([checking([])])
+    w.repos.connections.update(id, { lastError: 'SimpleFIN answered with status 400.' })
+    disconnectConnection(w.deps, w.admin, id)
+    expect(w.repos.connections.findById(id)).toMatchObject({
+      status: 'revoked',
+      accessUrlEnc: null,
+      lastError: null,
+    })
+    expect(listConnections(w.deps)).toHaveLength(1)
+  })
+
+  /**
+   * Function: disconnectConnection(deps, actor, connectionId)
+   * Inputs:   the token is accepted but listing the accounts fails (as in "status 400"), so the
+   *           connection has an error and no accounts; it is disconnected
+   * Expected: the connection is gone, not left on the list; the Access URL goes with it; the
+   *           audit log says it was disconnected, and nothing else could find it
+   */
+  it('removes a connection that never found any accounts', async () => {
+    const w = makeSyncWorld()
+    w.bank.fail(new SimpleFinError('http_error', 'SimpleFIN answered with status 400.'))
+    const made = await connectSimpleFin(w.deps, w.admin, { setupToken: TOKEN, label: 'Bank' })
+    const id = made.connection.id
+    expect(made.connection).toMatchObject({
+      lastError: expect.stringContaining('400'),
+      accounts: [],
+    })
+
+    disconnectConnection(w.deps, w.admin, id)
+    expect(w.repos.connections.findById(id)).toBeUndefined()
+    expect(listConnections(w.deps)).toEqual([])
+    const entry = w.repos.audit.list({ limit: 50 }).find((a) => a.action === 'connection.revoked')
+    expect(entry).toMatchObject({ targetId: id, meta: { label: 'Bank', removed: true } })
+    expect(await codeOf(syncConnection(w.deps, id))).toBe('not_found')
+  })
+
+  /**
+   * Function: disconnectConnection(deps, actor, connectionId) on one already disconnected
+   * Inputs:   a disconnected connection with no accounts (left over from before this change),
+   *           and a disconnected one that still has accounts, each disconnected again
+   * Expected: the empty one is removed, with its own audit entry; the other is left as it is,
+   *           and nothing more is recorded for it
+   */
+  it('removes an already-disconnected empty connection, and leaves one with accounts', async () => {
+    const w = makeSyncWorld()
+    const withAccounts = await w.connect([checking([])])
+    disconnectConnection(w.deps, w.admin, withAccounts)
+    const empty = await w.connect([])
+    w.repos.connections.update(empty, { status: 'revoked', accessUrlEnc: null, lastError: 'old' })
+
+    const before = w.repos.audit.list({ limit: 100 }).length
+    disconnectConnection(w.deps, w.admin, empty)
+    disconnectConnection(w.deps, w.admin, withAccounts)
+    expect(w.repos.connections.findById(empty)).toBeUndefined()
+    expect(w.repos.connections.findById(withAccounts)).toBeDefined()
+    const added = w.repos.audit
+      .list({ limit: 100 })
+      .slice(0, w.repos.audit.list({ limit: 100 }).length - before)
+    expect(added.map((a) => a.action)).toEqual(['connection.removed'])
   })
 
   /**
@@ -766,7 +836,7 @@ describe('revokeConnection, listConnections and syncAll', () => {
     w.assign(a, 'ACT-1', 'HOME')
     const b = await w.connect([checking([])])
     const c = await w.connect([checking([])])
-    revokeConnection(w.deps, w.admin, c)
+    disconnectConnection(w.deps, w.admin, c)
     w.bank.returns([checking()])
     const out = await syncAll(w.deps)
     expect(Object.keys(out).sort()).toEqual([a, b].sort())

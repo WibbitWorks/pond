@@ -101,14 +101,19 @@ async function refreshAccounts() {
   }
 }
 
+/** Disconnects, or for one already disconnected with nothing imported, removes it. */
+async function remove() {
+  const done = await run(() => api(`/api/connections/${props.connection.id}`, { method: 'DELETE' }))
+  confirmDisconnect.value = false
+  if (done) emit('removed')
+}
+
 async function disconnect() {
   if (!confirmDisconnect.value) {
     confirmDisconnect.value = true
     return
   }
-  const done = await run(() => api(`/api/connections/${props.connection.id}`, { method: 'DELETE' }))
-  confirmDisconnect.value = false
-  if (done) emit('removed')
+  await remove()
 }
 </script>
 
@@ -202,5 +207,23 @@ async function disconnect() {
         {{ confirmDisconnect ? 'Click again to disconnect' : 'Disconnect' }}
       </v-btn>
     </v-card-actions>
+    <v-card-text v-if="live" class="pt-0 text-body-2 text-medium-emphasis">
+      Disconnecting makes Pond forget the access address{{
+        connection.accounts.length ? ', and keeps what was already imported' : ' and removes this'
+      }}. SimpleFIN doesn't let apps cancel it, so to stop access completely, also turn it off in
+      your SimpleFIN account.
+    </v-card-text>
+    <template v-else>
+      <v-card-text v-if="connection.accounts.length" class="pt-0 text-body-2">
+        Disconnected. What was already imported is kept. To stop access completely, also turn it off
+        in your SimpleFIN account.
+      </v-card-text>
+      <v-card-actions v-else class="px-4 pb-3">
+        <v-btn variant="text" :disabled="busy" @click="remove">Remove from list</v-btn>
+        <span class="text-body-2 text-medium-emphasis">
+          Nothing was imported. To stop access completely, turn it off in your SimpleFIN account.
+        </span>
+      </v-card-actions>
+    </template>
   </v-card>
 </template>

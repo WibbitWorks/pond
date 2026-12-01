@@ -310,6 +310,11 @@ export function createFakeRepos(now: () => Date = () => new Date(), schemaVersio
         const c = connections.get(id)
         if (c) connections.set(id, { ...c, ...patch })
       },
+      delete(id) {
+        if ([...accounts.values()].some((a) => a.connectionId === id))
+          throw new MissingParentError('an account still belongs to this connection')
+        connections.delete(id)
+      },
     },
 
     accounts: {

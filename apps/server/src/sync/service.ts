@@ -236,14 +236,27 @@ export function assignAccount(
 }
 
 /** Disconnect: forget the Access URL and stop syncing. History stays. */
-export function revokeConnection(d: Deps, actor: Actor, connectionId: string): void {
+/**
+ * Disconnect: forget the Access URL and stop syncing. What was imported stays, so a connection
+ * with accounts is kept (as "revoked") for them to belong to. One with no accounts has nothing
+ * to keep, and is removed. SimpleFIN has no way for an app to cancel an Access URL: the person
+ * must turn it off in their own SimpleFIN account. Returns whether the connection is gone.
+ */
+export function disconnectConnection(d: Deps, actor: Actor, connectionId: string): boolean {
   const c = requireConnection(d, connectionId)
+  const accounts = d.repos.accounts.listForConnection(c.id)
+  const wasLive = c.status !== 'revoked'
   d.repos.transaction(() => {
-    d.repos.connections.update(c.id, { status: 'revoked', accessUrlEnc: null })
-    for (const a of d.repos.accounts.listForConnection(c.id))
-      d.repos.accounts.update(a.id, { syncEnabled: false })
+    // The error that came with a failed connection means nothing once it is disconnected.
+    d.repos.connections.update(c.id, { status: 'revoked', accessUrlEnc: null, lastError: null })
+    for (const a of accounts) d.repos.accounts.update(a.id, { syncEnabled: false })
+    if (accounts.length === 0) d.repos.connections.delete(c.id)
   })
-  audit(d, actor, 'connection.revoked', c.id, { label: c.label })
+  const removed = accounts.length === 0
+  // A second call on one already disconnected only removes it; it isn't disconnected twice.
+  if (wasLive) audit(d, actor, 'connection.revoked', c.id, { label: c.label, removed })
+  else if (removed) audit(d, actor, 'connection.removed', c.id, { label: c.label })
+  return removed
 }
 
 // ---------- The sync itself ----------
