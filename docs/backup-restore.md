@@ -39,7 +39,7 @@ Taken automatically **before core or LilyPad migrations** (database) and **befor
 | Download | Browser download of the file |
 | Folder | Only the one folder mounted at `/backups` (`POND_BACKUP_DIR`), such as a NAS share or USB drive. The app has no path box. A marker file written when it is turned on must be there, so an unplugged drive makes backups fail instead of filling the SD card |
 
-Tidying old copies deletes only files with this install's own backup names, and only after a newer backup has passed its check. Built-in Google Drive, Dropbox and Box buttons come later.
+Tidying old copies deletes only files with this install's own backup names, and only after a newer backup has passed its check. **A restored Pond keeps its original's install id,** so don't point a restored copy (a trial on a second Pi, say) at the same backup folder as the original: they would share one "keep" count, and each one's tidying removes the other's oldest files. Built-in Google Drive, Dropbox and Box buttons come later.
 
 ## Restore (v1: full overwrite)
 
