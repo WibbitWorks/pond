@@ -27,6 +27,36 @@ describe('createApp: GET /api/health and API defaults', () => {
   })
 
   /**
+   * Function: the content security policy
+   * Inputs:   GET /api/health
+   * Expected: scripts, styles, fonts, images and connections may come only from Pond itself (styles
+   *           may also be inline, which Vuetify needs); no directive allows any https address
+   */
+  it('lets nothing load from other websites', async () => {
+    const csp = (await request(makeEnv().app).get('/api/health')).headers[
+      'content-security-policy'
+    ] as string
+    const directive = (name: string) => csp.split(';').find((d) => d.startsWith(`${name} `)) ?? ''
+    expect(directive('style-src')).toBe("style-src 'self' 'unsafe-inline'")
+    expect(directive('font-src')).toBe("font-src 'self' data:")
+    expect(directive('script-src')).toBe("script-src 'self'")
+    expect(csp).not.toMatch(/https:/)
+  })
+
+  /**
+   * Function: the big JSON reader on the CSV import route
+   * Inputs:   a body that is not valid JSON, sent to /api/spaces/x/imports with no session
+   * Expected: 401, because the body is never read (reading it would fail as bad JSON instead)
+   */
+  it('reads nothing from someone who is not signed in', async () => {
+    const res = await request(makeEnv().app)
+      .post('/api/spaces/x/imports')
+      .set('Content-Type', 'application/json')
+      .send('{not json')
+    expect(res.status).toBe(401)
+  })
+
+  /**
    * Function: the /api catch-all (deny by default)
    * Inputs:   GET /api/accounts, a route that doesn't exist yet
    * Expected: 404 with { error: "not_found" }

@@ -32,7 +32,7 @@ Pond holds a household's complete financial picture, plus SSNs and EINs for busi
 ## Sessions
 
 - Random 256-bit token in an `HttpOnly`, `Secure`, `SameSite=Strict` cookie. Only a hash of the token is stored.
-- 12-hour idle timeout, 30-day absolute limit. Sessions are revoked on password change and when an admin disables the user.
+- 12-hour idle timeout (kept by the server, which moves it with use), 30-day absolute limit (also the cookie's own lifetime). Sessions are revoked on password change and when an admin disables the user.
 - CSRF: SameSite=Strict plus a double-submit token on state-changing requests.
 - **Re-authentication:** revealing an SSN or EIN, changing security settings, exporting a backup, or restoring requires the password again within the last 5 minutes (`sessions.reauth_at`).
 
@@ -78,7 +78,7 @@ Pond holds a household's complete financial picture, plus SSNs and EINs for busi
 
 ## Application hardening
 
-- Helmet headers and a strict CSP (no inline scripts). Vue templates escape output; `v-html` is banned on user data.
+- Helmet headers and a strict CSP: scripts, connections, images, styles and fonts only from Pond itself, and no inline scripts (inline styles are allowed, which Vuetify needs). A request that is slow to send its body is cut off after 5 minutes, except a backup upload; and the 7 MB CSV upload reader runs only for someone signed in. Vue templates escape output; `v-html` is banned on user data.
 - zod on every input; Drizzle for every query; upload size and type limits; uploaded files stored by UUID, never by user-supplied name.
 - `pnpm audit` in CI; the lockfile is committed; native dependencies limited and approved.
 - pino with a redaction list (passwords, tokens, access URLs, SSN, EIN, cookies). Errors returned to the client never include stack traces.

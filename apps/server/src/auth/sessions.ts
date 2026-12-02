@@ -11,7 +11,13 @@ const newToken = (): string => randomBytes(32).toString('base64url') // 256 bits
 export interface NewSession {
   token: string
   csrfToken: string
+  /** When the first idle window ends. The server moves it with use. */
   expiresAt: Date
+  /**
+   * When the browser should drop the cookie: the absolute limit. The server decides when a
+   * session is idle, and the cookie can't move with it, so it lasts as long as a session can.
+   */
+  cookieExpiresAt: Date
 }
 
 export function createSession(
@@ -23,6 +29,7 @@ export function createSession(
   const token = newToken()
   const csrfToken = newToken()
   const expiresAt = new Date(now.getTime() + IDLE_TIMEOUT_MS)
+  const cookieExpiresAt = new Date(now.getTime() + ABSOLUTE_TIMEOUT_MS)
   repo.create({
     id: sha256(token),
     userId,
@@ -33,7 +40,7 @@ export function createSession(
     ip: meta.ip ?? null,
     userAgent: meta.userAgent?.slice(0, 255) ?? null,
   })
-  return { token, csrfToken, expiresAt }
+  return { token, csrfToken, expiresAt, cookieExpiresAt }
 }
 
 export interface SessionUser {
