@@ -191,8 +191,9 @@ const padJobs = startSyncScheduler({
     ),
 })
 
-// A large backup uploaded over Wi-Fi can take longer than Node's 5-minute default.
-server.requestTimeout = 60 * 60_000
+// A large backup uploaded over Wi-Fi can take longer than Node's 5-minute default, so Node's
+// whole-server limit is off. Every other request gets a deadline of its own (bodyDeadline).
+server.requestTimeout = 0
 
 const backupSchedule = startSyncScheduler({
   run: () => backups.runDue(),

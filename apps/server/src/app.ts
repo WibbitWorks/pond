@@ -2,6 +2,7 @@ import express, { type ErrorRequestHandler, type Express } from 'express'
 import helmet from 'helmet'
 import type { AppContext } from './context.js'
 import { csrfGuard, sessionMiddleware } from './middleware/auth.js'
+import { bodyDeadline, signedInOnly } from './middleware/bodyDeadline.js'
 import { auditRouter } from './routes/audit.js'
 import { authRouter } from './routes/auth.js'
 import { backupsRouter, setupRestoreRouter } from './routes/backups.js'
@@ -25,14 +26,21 @@ export function createApp(ctx: AppContext): Express {
   // Off unless turned on, and never covering subdomains (docs/ship-design.md, decision 16).
   app.use(
     helmet({
+      // Helmet's defaults, except that styles and fonts may only come from Pond itself
+      // (docs/security-review.md, item 1). Vuetify writes inline styles, so those stay allowed.
+      contentSecurityPolicy: {
+        directives: {
+          ...helmet.contentSecurityPolicy.getDefaultDirectives(),
+          'style-src': ["'self'", "'unsafe-inline'"],
+          'font-src': ["'self'", 'data:'],
+        },
+      },
       strictTransportSecurity: ctx.hsts
         ? { maxAge: 365 * 24 * 60 * 60, includeSubDomains: false }
         : false,
     }),
   )
-  // CSV uploads are sent as JSON text and can be several MB; everything else stays small.
-  app.use('/api/spaces/:spaceId/imports', express.json({ limit: '7mb' }))
-  app.use(express.json({ limit: '1mb' }))
+  app.use('/api', bodyDeadline())
 
   // Unauthenticated by design: liveness only, no data.
   app.use(
@@ -41,6 +49,11 @@ export function createApp(ctx: AppContext): Express {
   )
 
   app.use('/api', sessionMiddleware(ctx.repos, ctx.now), csrfGuard)
+
+  // CSV uploads are sent as JSON text and can be several MB, and only someone signed in may send
+  // one; everything else stays small. (Signing in is checked before any of the body is read.)
+  app.use('/api/spaces/:spaceId/imports', signedInOnly, express.json({ limit: '7mb' }))
+  app.use(express.json({ limit: '1mb' }))
 
   // Every route below is deny-by-default: it declares requireAuth / requireAdmin / the Space
   // router itself. Only setup status/creation and login are open, and each is guarded inside.
