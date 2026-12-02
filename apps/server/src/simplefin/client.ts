@@ -79,6 +79,7 @@ export function createHttpSimpleFinClient(
       const { base, authorization } = splitAccessUrl(accessUrl)
       const params = new URLSearchParams()
       if (o.startDate) params.set('start-date', String(Math.floor(o.startDate.getTime() / 1000)))
+      if (o.endDate) params.set('end-date', String(Math.floor(o.endDate.getTime() / 1000)))
       if (o.pending) params.set('pending', '1')
       if (o.balancesOnly) params.set('balances-only', '1')
       const qs = params.toString()

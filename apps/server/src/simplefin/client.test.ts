@@ -173,3 +173,24 @@ describe('SimpleFIN HTTP client: what it says when SimpleFIN refuses', () => {
     expect(plainText('a\u0000b \n\t  c')).toBe('a b c')
   })
 })
+
+describe('SimpleFIN HTTP client: fetchAccounts dates', () => {
+  /**
+   * Function: fetchAccounts with startDate and endDate
+   * Inputs:   2030-01-01 and 2030-02-10 (UTC)
+   * Expected: the request carries start-date and end-date as epoch seconds
+   */
+  it('sends both ends of a slice', async () => {
+    const { fetchImpl, calls } = fakeFetch([{ status: 200, body: '{"errlist":[],"accounts":[]}' }])
+    await createHttpSimpleFinClient({ fetchImpl }).fetchAccounts(ACCESS, {
+      startDate: new Date('2030-01-01T00:00:00Z'),
+      endDate: new Date('2030-02-10T00:00:00Z'),
+      pending: true,
+    })
+    const url = new URL(calls[0]!.url)
+    expect(url.searchParams.get('start-date')).toBe(
+      String(Date.parse('2030-01-01T00:00:00Z') / 1000),
+    )
+    expect(url.searchParams.get('end-date')).toBe(String(Date.parse('2030-02-10T00:00:00Z') / 1000))
+  })
+})

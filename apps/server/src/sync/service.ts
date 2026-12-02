@@ -15,7 +15,7 @@ import type {
   NewSplit,
   TransactionWithSplits,
 } from '../repos/types.js'
-import type { SimpleFinAccount, SimpleFinClient } from '../simplefin/types.js'
+import type { SimpleFinAccount, SimpleFinClient, SimpleFinResult } from '../simplefin/types.js'
 import { SimpleFinError } from '../simplefin/types.js'
 import { applyRulesToTransaction } from '../rules/service.js'
 import { epochToDate, planSync, toIncoming } from './plan.js'
@@ -40,6 +40,11 @@ export interface SyncDeps extends Deps {
  * sync reaches this far back, and so does a sync after a long gap (older history is then missed).
  */
 export const FIRST_SYNC_DAYS = 89
+/**
+ * SimpleFIN says a request for more than 45 days exceeds its recommended range and may later be
+ * capped, so a longer history is asked for in slices of at most this many days.
+ */
+export const SLICE_DAYS = 40
 /** Later syncs re-read this much overlap so late-posting and changed transactions are caught. */
 export const OVERLAP_DAYS = 14
 /** A person pressing "Sync now" repeatedly would burn SimpleFIN's request allowance. */
@@ -405,6 +410,45 @@ function applyAccount(
   return { created, changed }
 }
 
+/** Cuts `start` to `end` into consecutive slices; the last one runs to the present, with no end. */
+export function sliceWindow(start: Date, end: Date): { startDate: Date; endDate?: Date }[] {
+  const out: { startDate: Date; endDate?: Date }[] = []
+  let from = start
+  for (;;) {
+    const to = new Date(from.getTime() + SLICE_DAYS * DAY)
+    if (to >= end) {
+      out.push({ startDate: from })
+      return out
+    }
+    out.push({ startDate: from, endDate: to })
+    from = to
+  }
+}
+
+/**
+ * Puts the answers for consecutive slices back together as one: an account's transactions are
+ * joined (a transaction seen twice is kept once), and its balance is the newest slice's.
+ */
+export function mergeSlices(parts: SimpleFinResult[]): SimpleFinResult {
+  if (parts.length === 1) return parts[0]!
+  const accounts = new Map<string, SimpleFinAccount>()
+  const messages = new Map<string, SimpleFinResult['messages'][number]>()
+  for (const part of parts) {
+    for (const a of part.accounts) {
+      const before = accounts.get(a.id)
+      const seen = new Set(before?.transactions.map((t) => t.id))
+      const added = a.transactions.filter((t) => !seen.has(t.id))
+      accounts.set(a.id, {
+        ...a,
+        transactions: [...(before?.transactions ?? []), ...added],
+        problems: [...new Set([...(before?.problems ?? []), ...a.problems])],
+      })
+    }
+    for (const m of part.messages) messages.set(`${m.code}|${m.accountId}|${m.msg}`, m)
+  }
+  return { accounts: [...accounts.values()], messages: [...messages.values()] }
+}
+
 /** Steps 3 to 7 for one connection. Failures are recorded on the connection, not thrown. */
 export async function syncConnection(
   d: SyncDeps,
@@ -423,7 +467,6 @@ export async function syncConnection(
       })
     }
   }
-  checkRequestBudget(d, conn.id, opts.manual ? 'manual' : 'scheduled')
 
   const s = emptySummary()
   const farthest = new Date(now.getTime() - FIRST_SYNC_DAYS * DAY)
@@ -439,14 +482,18 @@ export async function syncConnection(
     )
   }
   const nowEpoch = Math.floor(now.getTime() / 1000)
+  const slices = sliceWindow(start, now)
+  checkRequestBudget(d, conn.id, opts.manual ? 'manual' : 'scheduled', slices.length)
 
-  let result
-  recordRequest(d, conn.id)
+  let result: SimpleFinResult
   try {
-    result = await d.client.fetchAccounts(d.crypto.decrypt(conn.accessUrlEnc), {
-      startDate: start,
-      pending: true,
-    })
+    const accessUrl = d.crypto.decrypt(conn.accessUrlEnc)
+    const parts: SimpleFinResult[] = []
+    for (const slice of slices) {
+      recordRequest(d, conn.id)
+      parts.push(await d.client.fetchAccounts(accessUrl, { ...slice, pending: true }))
+    }
+    result = mergeSlices(parts)
   } catch (e) {
     const msg = e instanceof SimpleFinError ? e.message : 'The sync failed unexpectedly.'
     d.repos.connections.update(conn.id, {
