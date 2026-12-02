@@ -1,4 +1,4 @@
-import { MAX_LIMIT, PadError, z, type PadContext } from '@pond/sdk'
+import { MAX_LIMIT, PadError, safeDownloadName, z, type PadContext } from '@pond/sdk'
 import { findPerson } from './people.js'
 import { DOC_TYPES, MAX_DOCUMENT_BYTES, values, type DocumentView } from './types.js'
 
@@ -68,7 +68,8 @@ export function registerDocuments(ctx: PadContext): void {
       if (q.personId) await findPerson(req, q.personId)
       const row = await req.db.table('documents').insert({
         file_id: req.file!.id,
-        filename: q.filename,
+        // Cleaned now, so the list reads the same as the name it downloads under.
+        filename: safeDownloadName(q.filename, req.file!.type),
         doc_type: q.type,
         size: req.file!.size,
         tax_year: q.taxYear ?? null,
@@ -85,7 +86,8 @@ export function registerDocuments(ctx: PadContext): void {
     },
   )
 
-  ctx.router.get('/documents/:id/download', { role: 'owner' }, async (req) => {
+  // Tax forms and ID scans carry the same numbers as a typed tax ID, so it needs the same re-check.
+  ctx.router.get('/documents/:id/download', { role: 'owner', reauth: true }, async (req) => {
     const row = await req.db.table('documents').findOne({ id: req.params.id! })
     if (!row) throw new PadError(404, 'not_found')
     await req.audit.record({
