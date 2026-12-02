@@ -9,6 +9,8 @@ import type { BackupDb, DbInfo } from '../backup/types.js'
 export interface FakeDbContent extends DbInfo {
   secrets: string[]
   broken?: boolean
+  /** Reading its values fails with an error that isn't a BackupError. */
+  unreadable?: boolean
   /** Triggers, views or virtual tables found in the file. */
   unexpected?: string[]
   failsToMigrate?: boolean
@@ -41,7 +43,11 @@ export function createFakeBackupDb(live: FakeDbContent = fakeDbContent()): FakeB
     inspect: (path) => read(path),
     integrityProblems: (path) => (read(path).broken ? ['broken'] : []),
     unexpectedObjects: (path) => read(path).unexpected ?? [],
-    encryptedValues: (path) => read(path).secrets,
+    encryptedValues(path) {
+      const content = read(path)
+      if (content.unreadable) throw new SyntaxError('Unexpected token in JSON')
+      return content.secrets
+    },
     latestSchemaVersion: () => 6,
     trialMigrate(path) {
       if (read(path).failsToMigrate) throw new Error('migration failed')

@@ -53,7 +53,7 @@ None of these needs anything from the user.
 - Caddy passes requests on only for Pond's configured address.
 - **Limits on first-run restore,** which anyone can reach on a new install:
   - After five failed checks from one address, that address must wait, as at sign-in.
-  - The backup's passphrase strength setting may be **no higher than the one Pond writes** (scrypt work factor 18). Signed-in restore keeps today's higher limit of 20, which can need about 1 GB of memory.
+  - The backup's passphrase strength setting may be **no higher than the one Pond writes** (scrypt work factor 18). Signed-in restore kept a higher limit of 20 (about 1 GB of memory) until 2026-12-02, when it was lowered to 18 as well.
   - The existing upload size limit and one-restore-at-a-time rule stay.
 - The setup screen says: **"If you've used this Pond before, stop here. It can't find your data."**
 - The install page says to set Pond up as soon as it starts, never to forward ports, and how to erase a Pond that someone else set up.

@@ -25,8 +25,11 @@ import { readTar, writeTar, type TarInput } from './tar.js'
  * backup is made or opened). To be confirmed by timing it on a Raspberry Pi.
  */
 export const DEFAULT_WORK_FACTOR = 18
-/** A crafted file could ask for gigabytes of memory; refuse anything beyond this. */
-const MAX_WORK_FACTOR = 20
+/**
+ * A crafted file could ask for gigabytes of memory, so nothing beyond what Pond itself writes is
+ * accepted, signed in or not. (Raising the default raises this with it.)
+ */
+const MAX_WORK_FACTOR = DEFAULT_WORK_FACTOR
 
 export async function sha256File(path: string): Promise<{ size: number; sha256: string }> {
   const hash = createHash('sha256')

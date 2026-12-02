@@ -156,7 +156,7 @@ Where the build adds to or differs from the text above:
 - **Migrations are tried during the check,** on a throwaway copy of the restored database (core migrations only). If the real ones still fail at start-up, the old data is put back.
 - **One safety copy covers all migrations in one start.** Installing or updating an app later takes its own. Removing an app and its data is not a migration and takes none.
 - **Download:** the finished file is fetched once, by the session that made it, with no second password prompt (a large backup can outlast the 5-minute window). It expires after 15 minutes, or when another download is made.
-- **Memory limit:** Pond refuses a file whose header asks for a work factor above 20 (about 1 GB).
+- **Memory limit:** Pond refuses a file whose header asks for a work factor above what Pond writes (18, about 256 MB), signed in or not.
 - **Work factor:** 18, age's default. **Not yet measured on a Pi.** The library derives the key without yielding, so the server pauses while it does (twice per backup: writing and checking). On the development Mac one derivation took about 0.45 s.
 - **Restart in development:** the compose file has a restart policy, but the live-reload runner may leave the server stopped. Restarting the container applies the restore.
 - **Password reset** prints a temporary password but does not force a change at the next sign-in. Before M9: `pnpm --filter @pond/server pond admin reset-password <username>`.
