@@ -460,7 +460,7 @@ describe('restore from Settings', () => {
   /**
    * Inputs:   backups that are: from a newer schema; from a pad this Pond ships with a migration
    *           it doesn't know; with a secret under another key; with a damaged database; with a
-   *           trigger in the database; whose migration fails; whose files all fail to open
+   *           trigger in the database; one whose values can't be read at all; whose migration fails; whose files all fail to open
    * Expected: each refused with its own reason, leaving nothing staged
    */
   it('refuses a backup it could not safely restore', async () => {
@@ -474,6 +474,7 @@ describe('restore from Settings', () => {
       ['damaged_backup', { db: { broken: true } }],
       ['damaged_backup', { db: { failsToMigrate: true } }],
       ['damaged_backup', { db: { unexpected: ['trigger evil'] } }],
+      ['damaged_backup', { db: { unreadable: true } }],
       ['key_mismatch', { files: { [FILE]: randomBytes(64) } }],
     ]
     for (const [error, spec] of cases) {
@@ -638,10 +639,8 @@ describe('/api/setup/restore (a brand-new install)', () => {
   /**
    * Inputs:   a made-up backup header asking for work factor 19 (Pond writes 18), with a salt too
    *           short to be real, checked on a new install and then by a signed-in admin
-   * Expected: the new install refuses it from the header alone, as asking for too much memory.
-   *           Signed in, the higher limit lets it past that check, and the encryption library
-   *           rejects the salt. The salt keeps the test quick: with a real one this would do the
-   *           costly passphrase work, which timed out on a slower CI machine
+   * Expected: both refuse it from the header alone, as asking for too much memory, before any
+   *           passphrase work is done (so the short salt keeps the test quick)
    */
   it('refuses a backup that asks for more memory than Pond writes', async () => {
     const costly = Buffer.from('age-encryption.org/v1\n-> scrypt AAAA 19\nAAAA\n--- AAAA\n')
@@ -657,6 +656,7 @@ describe('/api/setup/restore (a brand-new install)', () => {
       uploadId: up.body.uploadId,
       passphrase: 'any passphrase at all',
     })
-    expect(signedIn.body.error).toBe('damaged_backup')
+    expect(signedIn.body.error).toBe('not_a_backup')
+    expect(signedIn.body.message).toContain('more memory')
   })
 })

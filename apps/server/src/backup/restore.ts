@@ -147,9 +147,21 @@ export class RestoreService {
         "The database in this backup holds things Pond's own databases never do.",
       )
     const key = await fsp.readFile(path.join(dir, 'keys', 'master.key'))
-    checkDatabase(this.d.db, dbFile, key)
+    try {
+      checkDatabase(this.d.db, dbFile, key)
+    } catch (e) {
+      // Whatever else goes wrong reading a damaged database is a damaged backup, not a crash.
+      throw e instanceof BackupError
+        ? e
+        : new BackupError('damaged_backup', 'The database in this backup could not be read.')
+    }
     // The database is the truth about its own version, whatever the list says.
-    const info = this.d.db.inspect(dbFile)
+    let info
+    try {
+      info = this.d.db.inspect(dbFile)
+    } catch {
+      throw new BackupError('damaged_backup', 'The database in this backup could not be read.')
+    }
     this.checkVersions(info.schemaVersion, info.padMigrations)
     if (info.schemaVersion < 1)
       throw new BackupError('damaged_backup', 'The database in this backup is empty.')
