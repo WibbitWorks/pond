@@ -13,6 +13,8 @@ export const REDACT_PATHS = [
   'totpSecret',
   'ssn',
   'ein',
+  'taxId',
+  'tax_id',
   'passphrase',
   'req.headers.cookie',
   'req.headers.authorization',
@@ -24,6 +26,8 @@ export const REDACT_PATHS = [
   '*.setupToken',
   '*.ssn',
   '*.ein',
+  '*.taxId',
+  '*.tax_id',
   '*.passphrase',
 ]
 

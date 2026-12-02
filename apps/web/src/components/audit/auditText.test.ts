@@ -144,6 +144,18 @@ describe('auditLine(entry, names)', () => {
       who: 'Business Manager', // named once, not repeated in the details
       details: 'Space: Home',
     })
+    // An entry from a request names the person using the app (added by the host)
+    const asked = auditLine(
+      entry({
+        actorType: 'lilypad',
+        actorId: 'business',
+        action: 'lilypad.business.taxid.revealed',
+        spaceId: 's1',
+        meta: { byUserId: 'u1' },
+      }),
+      names,
+    )
+    expect(asked.who).toBe(`${names.users.get('u1')}, using Business Manager`)
     const odd = auditLine(entry({ action: 'something.new', actorId: 'gone', spaceId: 'x' }), names)
     expect(odd).toEqual({
       what: 'something.new',

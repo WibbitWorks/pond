@@ -395,7 +395,8 @@ export class PadHost {
               targetType: e.targetType,
               targetId: e.targetId,
               spaceId: space.id,
-              meta: e.meta,
+              // Added last, so a pad can't change who the entry says asked.
+              meta: { ...e.meta, ...(o.user ? { byUserId: o.user.id } : {}) },
             },
             this.d.now(),
             this.d.newId,

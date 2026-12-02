@@ -45,7 +45,8 @@ describe('the Business pad on Pond', () => {
    * Inputs:   an editor and the owner; a made-up tax ID; the reveal 6 minutes after signing in,
    *           then after the password is entered again
    * Expected: the editor sees reports but not people or the reveal; the owner gets
-   *           reauth_required, then the ID; it is stored encrypted and is in no audit entry
+   *           reauth_required, then the ID; it is stored encrypted and is in no audit entry; the reveal's entry
+   *           names the owner as the person who asked
    */
   it('guards private details', async () => {
     const w = await world()
@@ -76,7 +77,77 @@ describe('the Business pad on Pond', () => {
     const audit = JSON.stringify(w.env.ctx.repos.audit.list({ limit: 200 }))
     expect(audit).toContain('lilypad.business.taxid.revealed')
     expect(audit).toContain('lilypad.reauth_access')
+    // The entry the pad records also says which signed-in person asked (added by the host)
+    const revealed = w.env.ctx.repos.audit
+      .list({ limit: 200 })
+      .find((e) => e.action === 'lilypad.business.taxid.revealed')
+    expect(revealed?.meta).toMatchObject({ byUserId: w.olga.id })
     expect(audit).not.toContain('000-12-3456')
+  })
+
+  /**
+   * Function: tax ID reveal routes across Spaces and for people with no role
+   * Inputs:   the owner of two business Spaces; a person and a profile ID in the first; the
+   *           first Space's person ID asked for through the second; a signed-in user who is not a
+   *           member; an administrator before the password re-check; and a tax ID that fails the
+   *           format check
+   * Expected: the second Space can't reach the first Space's person (404) and its own profile
+   *           holds nothing (404); the non-member gets 404 even after the re-check; the
+   *           administrator gets reauth_required; the reveal's answer says "no-store"; the error
+   *           for the bad ID never repeats what was typed
+   */
+  it('keeps the tax ID reveal inside its own Space', async () => {
+    const w = await world()
+    const second = (
+      await w.admin.client.post('/api/spaces', {
+        name: 'Second Goods',
+        type: 'business',
+        ownerUserId: w.olga.id,
+      })
+    ).body.space.id as string
+    await w.olga.client.put(`/api/spaces/${second}/pads/business/enabled`, { enabled: true })
+    const person = {
+      firstName: 'Pat',
+      lastName: 'Sample',
+      relationship: 'employee',
+      email: null,
+      phone: null,
+      address: null,
+      startDate: null,
+      endDate: null,
+    }
+    const id = (await w.olga.client.post(w.url('/people'), { ...person, taxId: '000-12-3456' }))
+      .body.person.id
+    await w.olga.client.put(w.url('/profile'), {
+      legalName: 'Example Goods LLC',
+      businessType: null,
+      address: null,
+      phone: null,
+      taxYearStartMonth: 1,
+      taxId: '98-7654321',
+    })
+    await w.olga.client.post('/api/auth/reauth', { password: PASSWORD })
+
+    const other = (path: string) => `/api/spaces/${second}/lilypads/business${path}`
+    expect((await w.olga.client.get(other(`/people/${id}/tax-id`))).status).toBe(404)
+    expect((await w.olga.client.get(other('/profile/tax-id'))).status).toBe(404)
+    const stranger = await createUser(w.env, w.admin, 'stranger', '10.3.0.3')
+    await stranger.client.post('/api/auth/reauth', { password: PASSWORD })
+    expect((await stranger.client.get(w.url(`/people/${id}/tax-id`))).status).toBe(404)
+    expect((await stranger.client.get(w.url('/profile/tax-id'))).status).toBe(404)
+    // Administrators act as owners in every Space (business-pad-design.md, decision 2): they
+    // too need the password re-check, and the reveal is audited.
+    expect((await w.admin.client.get(w.url(`/people/${id}/tax-id`))).body.error).toBe(
+      'reauth_required',
+    )
+
+    const shown = await w.olga.client.get(w.url('/profile/tax-id'))
+    expect(shown.body).toEqual({ taxId: '98-7654321' })
+    expect(shown.headers['cache-control']).toContain('no-store')
+
+    const bad = await w.olga.client.post(w.url('/people'), { ...person, taxId: '!!SECRET!!' })
+    expect(bad.status).toBe(400)
+    expect(JSON.stringify(bad.body)).not.toContain('SECRET')
   })
 
   /**

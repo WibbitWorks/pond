@@ -670,7 +670,8 @@ describe('settings, secrets and audit', () => {
       targetType: 'thing',
       targetId: 't1',
     })
-    expect(e.meta).toEqual({ count: 2, password: '[redacted]' })
+    // The host adds who was signed in; the pad's own notes are kept, secrets hidden
+    expect(e.meta).toEqual({ count: 2, password: '[redacted]', byUserId: w.ann.id })
   })
 })
 

@@ -15,13 +15,18 @@ export interface AuditEntry {
 
 /** Keys that must never be written to the audit log, even by mistake. */
 const FORBIDDEN_META = /pass|secret|token|totp|ssn|ein|access_?url|cookie|key|code/i
+/** A tax ID itself, by exact name, so a note such as `taxIdChanged` is still recorded. */
+const FORBIDDEN_EXACT = /^tax_?id$/i
 
 export function scrubMeta(
   meta: Record<string, unknown> | undefined,
 ): Record<string, unknown> | null {
   if (!meta) return null
   return Object.fromEntries(
-    Object.entries(meta).map(([k, v]) => [k, FORBIDDEN_META.test(k) ? '[redacted]' : v]),
+    Object.entries(meta).map(([k, v]) => [
+      k,
+      FORBIDDEN_META.test(k) || FORBIDDEN_EXACT.test(k) ? '[redacted]' : v,
+    ]),
   )
 }
 
