@@ -93,7 +93,7 @@ Recorded actions: logins (success and failure), lockouts, user and role changes,
 
 ## Outbound requests (SimpleFIN)
 
-Pond makes server-side requests to a URL an admin pastes (the SimpleFIN claim URL) and to the stored Access URL. Defenses: https only, port 443 only, no `localhost`, `.local`, `.internal`, private, link-local or bare hostnames, redirects refused, a request timeout and a response size cap. The Access URL carries credentials, so it is encrypted at rest, moved into an `Authorization` header for requests (never left in a URL), never logged, never returned by the API and never written to the audit log (`setupToken` and `accessUrl` are in the log redaction list).
+Pond makes server-side requests to a URL an admin pastes (the SimpleFIN claim URL) and to the stored Access URL. Defenses: https only, port 443 only, no `localhost`, `.local`, `.internal`, private, link-local or bare hostnames, redirects refused, a request timeout and a response size cap. The Access URL carries credentials, so it is encrypted at rest, moved into an `Authorization` header for requests (never left in a URL), never logged, never returned by the API and never written to the audit log (`setupToken` and `accessUrl` are in the log redaction list). When SimpleFIN refuses a request, Pond shows its status and a cleaned copy of its answer (markup, web addresses and control characters removed, at most 200 characters), so an answer that echoes the Access URL can't put credentials on screen. Requests to one Access URL are limited to 12 manual or 20 scheduled in 24 hours.
 
 ## Updates
 

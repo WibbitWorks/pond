@@ -1,6 +1,6 @@
 # SimpleFIN setup and limits: design
 
-**Status: approved 2026-12-01 (all 13 decisions). Not built.**
+**Status: approved 2026-12-01 (all 13 decisions). Built in two changes: the protections (8 to 10), then the screens (1 to 7).**
 
 Make connecting SimpleFIN clearer, stop one person's mistakes from looking like a dead connection, and keep Pond inside SimpleFIN's published limits.
 
