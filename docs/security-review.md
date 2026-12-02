@@ -38,7 +38,7 @@ Verdict: **no high or medium problem found, and nothing that blocks a test relea
 This was a read of the places an attacker reaches first, not every line. Not reviewed, and still owed before 1.0.0:
 
 - Argon2 parameter tuning on a Pi, and the password strength check.
-- The Business pad's tax-ID reveal routes and the file store and content detection.
+- The Business pad's file store, content detection and documents routes.
 - The CSV import parser, and the web app's own handling of errors and addresses.
 - Dependency licences, and a check that the production image has no test or development files.
 - Testing with tools: nobody has tried to attack a running Pond (for example by sending malformed requests, oversized bodies or a hostile backup file).
@@ -74,10 +74,34 @@ A read of everything in `apps/server/src/backup/`, the backup routes and `repos/
 - The backup tests (read the code, not the tests), and a fuzzing run of the archive reader with hostile files.
 - The web screens for backup and restore.
 
+## Tax ID review (2026-12-02)
+
+A read of how the Business pad handles tax IDs (SSN, EIN or other): `lilypads/business/src/` (`profile.ts`, `people.ts`, `validation.ts`, `logic.ts`, the reveal and input components), the host's route gating, secrets and audit code (`apps/server/src/lilypads/host.ts`, `audit.ts`, `logger.ts`), and the password re-check route. **No high or medium problem found.** Four smaller differences below, **all closed the same day** (T1 and T2 fixed, T3 and T4 noted in `security.md`). A new test now pins down the cross-Space and non-member cases (`apps/server/src/lilypads/business.test.ts`); the rest is from reading.
+
+### What held
+
+- **Reveal routes** (`GET /profile/tax-id`, `GET /people/:id/tax-id`) need the Space **owner** role, a password re-check in the last 5 minutes and the pad being on, in that order, and answer with `Cache-Control: no-store`. The re-check is limited by the same per-person wait as password changes. Viewers and editors get 403.
+- **Another Space's records are out of reach:** a person asked for through a different Space (even one the same owner has) and a profile that holds nothing both answer 404, and a signed-in user with no membership gets 404 even after a re-check. (Administrators act as owners everywhere by design, `business-pad-design.md` decision 2, and also need the re-check.)
+- **Stored encrypted** with the core crypto module (AES-256-GCM), shown masked to its last four characters (none at all when it has fewer than six), never in a list response, an export or a report. Bad input is refused with a message that doesn't repeat what was typed (tested).
+- **Never in the audit log:** reveals and changes record only that they happened (`taxIdChanged: true`), and the host adds its own `reauth_access` entry whether or not the pad remembers to.
+- **Never in logs:** Pond logs no request bodies, and errors are logged by name and message only.
+- **The screen** clears a shown ID when you switch records or press Hide, and the entry box has autocomplete off.
+
+### Differences found
+
+| # | Severity | What | Recommendation |
+|---|---|---|---|
+| T1 | Low, fixed | **(Fixed 2026-12-02: the host adds the signed-in user's id to the entries a pad records, and the activity log shows "Name, using App".)** **A reveal is recorded in two entries that don't name each other.** What the pad records (`taxid.revealed`, with the person) shows the app as the actor, not the person who asked. What the host records (`reauth_access`, with the user) says only that someone "opened private information in an app", with the route but not which record. The two can be matched by time, but not with certainty if two reveals are close together | Have the host add the signed-in user's id to every entry a pad records for a request (set by the host, so a pad can't change it), so the one entry says who revealed whose |
+| T2 | Info, fixed | **(Fixed 2026-12-02.)** **The log and audit deny-lists name `ssn` and `ein` but not `taxId`,** the field the Business pad actually uses. Nothing logs it today, so this is only a safety net that has a hole | Add `taxId` and `tax_id` to both lists |
+| T3 | Info, mostly fixed | **(Noted in `security.md`, 2026-12-02. A revealed ID now hides itself after 30 seconds or when the tab goes to the background. A password on every reveal was considered and left out: Pond is for small businesses, and the cost is friction.)** **One password re-check allows any number of reveals for 5 minutes,** and a shown ID stays on screen until Hide or leaving the page. Each reveal is audited | Fine for a home install. Note in `security.md` |
+| T4 | Info, noted | **(Noted in `security.md`, 2026-12-02.)** **Deleting a person removes their record, documents and files, but not earlier backups, safety copies, or unused space in the database file.** The ID is still encrypted there, and a backup holds the key too | Say so in `security.md` (the same caveat as the typed-name cleanup) |
+
+An administrator being able to reveal every Space's tax IDs is by design, and worth knowing if one person's separate business (a spouse's, say) is a Space in a Pond whose administrator is someone else: they can see its people's IDs after a password re-check, and the reveal is recorded.
+
 ## What I would fix, in order
 
 1. Items 1, 2 and 4 in one small change, with tests and a browser check for the policy. **Done.**
 2. Item 3, the repeated code. **Accepted for now.**
 3. The notes in items 5, 6, 7, 9 and 10, and item 8, in one docs-and-health change. **Done.**
 
-Next: B1 to B3 (small, with tests), B4 to B6 as notes or small changes, then the rest of the "Not covered" lists.
+Next: the rest of the "Not covered" lists.

@@ -109,7 +109,11 @@ function who(e: AuditEntryView, names: AuditNames): string {
   if (e.action === 'auth.password_reset_from_console') return 'From the computer running Pond'
   if (e.actorType === 'user' && e.actorId) return names.users.get(e.actorId) ?? 'A removed user'
   // An app records its own actions under its own name, not the person using it.
-  if (e.actorType === 'lilypad') return appName(names, e.actorId)
+  if (e.actorType === 'lilypad') {
+    // The host adds who was using the app when the entry came from a request.
+    const by = typeof e.meta?.byUserId === 'string' ? names.users.get(e.meta.byUserId) : undefined
+    return by ? `${by}, using ${appName(names, e.actorId)}` : appName(names, e.actorId)
+  }
   if (['auth.login_failed', 'auth.lockout', 'auth.attempts_blocked'].includes(e.action))
     return 'Not signed in'
   return 'Pond'
