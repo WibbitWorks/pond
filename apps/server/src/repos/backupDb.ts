@@ -66,6 +66,24 @@ export function createSqliteBackupDb(live: DbHandle | null): BackupDb {
         return ['the database could not be read']
       }
     },
+    unexpectedObjects(path) {
+      try {
+        return withFile(path, (db) =>
+          (
+            db
+              .prepare(
+                `SELECT type, name FROM sqlite_master
+                 WHERE type NOT IN ('table', 'index')
+                    OR (type = 'table' AND upper(coalesce(sql, '')) LIKE 'CREATE VIRTUAL%')
+                 ORDER BY name`,
+              )
+              .all() as { type: string; name: string }[]
+          ).map((r) => `${r.type} ${r.name}`),
+        )
+      } catch {
+        return ['the database could not be read']
+      }
+    },
     *encryptedValues(path) {
       const values = withFile(path, (db) => {
         const out: string[] = []

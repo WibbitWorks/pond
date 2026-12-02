@@ -140,6 +140,12 @@ export class RestoreService {
     })
 
     const dbFile = path.join(dir, 'pond.db')
+    // Before anything runs on the file: a trigger in it could keep a migration running forever.
+    if (this.d.db.unexpectedObjects(dbFile).length > 0)
+      throw new BackupError(
+        'damaged_backup',
+        "The database in this backup holds things Pond's own databases never do.",
+      )
     const key = await fsp.readFile(path.join(dir, 'keys', 'master.key'))
     checkDatabase(this.d.db, dbFile, key)
     // The database is the truth about its own version, whatever the list says.

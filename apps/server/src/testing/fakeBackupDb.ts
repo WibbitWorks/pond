@@ -9,6 +9,8 @@ import type { BackupDb, DbInfo } from '../backup/types.js'
 export interface FakeDbContent extends DbInfo {
   secrets: string[]
   broken?: boolean
+  /** Triggers, views or virtual tables found in the file. */
+  unexpected?: string[]
   failsToMigrate?: boolean
 }
 
@@ -38,6 +40,7 @@ export function createFakeBackupDb(live: FakeDbContent = fakeDbContent()): FakeB
     },
     inspect: (path) => read(path),
     integrityProblems: (path) => (read(path).broken ? ['broken'] : []),
+    unexpectedObjects: (path) => read(path).unexpected ?? [],
     encryptedValues: (path) => read(path).secrets,
     latestSchemaVersion: () => 6,
     trialMigrate(path) {

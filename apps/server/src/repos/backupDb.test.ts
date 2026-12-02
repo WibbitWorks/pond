@@ -8,6 +8,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { Readable } from 'node:stream'
 import { collectOps } from '@pond/sdk'
+import Database from 'better-sqlite3'
 import { afterEach, describe, expect, it } from 'vitest'
 import { bootDatabase, finishRestore } from '../backup/boot.js'
 import { createBackupFile } from '../backup/create.js'
@@ -416,6 +417,38 @@ describe('safety copies', () => {
       copies.slice(-SAFETY_KEEP),
     )
     expect(left.filter((n) => n.startsWith('restore-'))).toHaveLength(1)
+  })
+})
+
+describe('createSqliteBackupDb(live).unexpectedObjects(path)', () => {
+  /**
+   * Inputs:   a snapshot of Pond own database; then copies with a trigger, a view and a virtual
+   *           table added
+   * Expected: none found in the first; each added object named in the others
+   */
+  it('finds triggers, views and virtual tables but not ordinary tables and indexes', async () => {
+    const paths = await install()
+    const { db } = await boot(paths)
+    const check = createSqliteBackupDb(db)
+    const plain = path.join(paths.dataDir, 'plain.db')
+    await check.snapshot(plain)
+    expect(check.unexpectedObjects(plain)).toEqual([])
+    for (const [name, sql, expected] of [
+      [
+        'trigger.db',
+        'CREATE TRIGGER evil AFTER INSERT ON __drizzle_migrations BEGIN SELECT 1; END',
+        'trigger evil',
+      ],
+      ['view.db', 'CREATE VIEW sneaky AS SELECT 1 AS x', 'view sneaky'],
+      ['virtual.db', 'CREATE VIRTUAL TABLE vt USING fts5(a)', 'table vt'],
+    ] as const) {
+      const file = path.join(paths.dataDir, name)
+      await fs.copyFile(plain, file)
+      const d = new Database(file)
+      d.exec(sql)
+      d.close()
+      expect(check.unexpectedObjects(file), name).toContain(expected)
+    }
   })
 })
 

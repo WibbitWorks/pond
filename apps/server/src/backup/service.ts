@@ -5,6 +5,7 @@ import path from 'node:path'
 import type { Schedule } from '@pond/sdk'
 import type { BackupSchedule, BackupView, BackupWarning } from '@pond/shared'
 import { recordAudit } from '../audit.js'
+import { checkPasswordStrength } from '../auth/password.js'
 import type { Crypto } from '../crypto/index.js'
 import { isDue } from '../lilypads/schedule.js'
 import type { Repos } from '../repos/types.js'
@@ -145,6 +146,12 @@ export class BackupService {
   setPassphrase(actorId: string, passphrase: string): void {
     if ([...passphrase].length < MIN_PASSPHRASE_LENGTH)
       throw new BackupError('weak_passphrase', 'Use at least 12 characters.')
+    // A backup leaves the house, so this is all an offline guesser has to get past.
+    if (checkPasswordStrength(passphrase) === 'too_common')
+      throw new BackupError(
+        'weak_passphrase',
+        'That passphrase is too easy to guess. Use a phrase of several random words.',
+      )
     const changed = readPassphraseEnc(this.d.repos.settings) !== null
     this.d.repos.settings.set('global', '', KEYS.passphrase, this.d.crypto.encrypt(passphrase))
     this.audit(actorId, 'backup.settings_changed', { setting: changed ? 'changed' : 'first set' })

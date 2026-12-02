@@ -118,10 +118,15 @@ describe('PUT /api/backups/passphrase', () => {
    * Expected: the short one is refused; the good one is stored encrypted and appears in neither
    *           the response nor the audit log
    */
-  it('needs 12 characters, stores it encrypted and never shows or records it', async () => {
+  it('needs 12 characters that are not on the common list, stores it encrypted and never shows or records it', async () => {
     const w = await world({ passphrase: false })
     const short = await w.admin.client.put('/api/backups/passphrase', { passphrase: 'elevenchars' })
     expect(short.body.error).toBe('weak_passphrase')
+    // Long enough, but on the common list (Function: setPassphrase; Expected: refused)
+    const common = await w.admin.client.put('/api/backups/passphrase', {
+      passphrase: 'passwordpassword',
+    })
+    expect(common.body.error).toBe('weak_passphrase')
     const res = await w.admin.client.put('/api/backups/passphrase', {
       passphrase: BACKUP_PASSPHRASE,
     })
@@ -454,8 +459,8 @@ describe('restore from Settings', () => {
 
   /**
    * Inputs:   backups that are: from a newer schema; from a pad this Pond ships with a migration
-   *           it doesn't know; with a secret under another key; with a damaged database; whose
-   *           migration fails; whose files all fail to open
+   *           it doesn't know; with a secret under another key; with a damaged database; with a
+   *           trigger in the database; whose migration fails; whose files all fail to open
    * Expected: each refused with its own reason, leaving nothing staged
    */
   it('refuses a backup it could not safely restore', async () => {
@@ -468,6 +473,7 @@ describe('restore from Settings', () => {
       ['key_mismatch', { db: { secrets: [createCrypto(randomBytes(32)).encrypt('x')] } }],
       ['damaged_backup', { db: { broken: true } }],
       ['damaged_backup', { db: { failsToMigrate: true } }],
+      ['damaged_backup', { db: { unexpected: ['trigger evil'] } }],
       ['key_mismatch', { files: { [FILE]: randomBytes(64) } }],
     ]
     for (const [error, spec] of cases) {
