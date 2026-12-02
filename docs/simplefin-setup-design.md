@@ -71,3 +71,7 @@ Connecting from each person's own sign-in, adding a bank from inside Pond, a cou
 ## Sources
 
 Read 2026-12-01: [SimpleFIN developer guide](https://beta-bridge.simplefin.org/info/developers), [protocol (2.0.0 draft)](https://www.simplefin.org/protocol.html) and the [Bridge home page](https://beta-bridge.simplefin.org/).
+
+## As built: amendment to decision 9 (2026-12-01)
+
+A first sync on a real account brought SimpleFIN's own warning: a request for more than 45 days "exceeds recommended range of 45 days" and "may be capped". Pond now asks for any window over 40 days in consecutive slices of at most 40 days, joins them before saving, and counts each as a request (the first sync is three). The 89-day cap stays.

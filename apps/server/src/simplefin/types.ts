@@ -43,6 +43,8 @@ export interface SimpleFinResult {
 export interface FetchOptions {
   /** Only transactions on/after this time. */
   startDate?: Date
+  /** Only transactions before this time. */
+  endDate?: Date
   /** Include pending transactions. */
   pending?: boolean
   /** Accounts and balances only, no transactions. */

@@ -29,13 +29,16 @@ export function checkRequestBudget(
   d: Deps & { timeZone: string },
   connectionId: string,
   kind: 'manual' | 'scheduled',
+  /** How many requests this run will make (a long history is asked for in several). */
+  count = 1,
 ): void {
   const limit = kind === 'manual' ? MANUAL_REQUEST_LIMIT : SCHEDULED_REQUEST_LIMIT
   const nowMs = d.now().getTime()
   const times = recent(d, connectionId, nowMs)
-  if (times.length < limit) return
-  // It frees up when the request that put it over the limit is a day old.
-  const retryAt = new Date(times[times.length - limit]! + REQUEST_WINDOW_MS)
+  if (times.length + count <= limit) return
+  // It frees up when the request that would put it over the limit is a day old.
+  const oldest = Math.min(times.length - 1, Math.max(0, times.length + count - limit - 1))
+  const retryAt = new Date((times[oldest] ?? nowMs) + REQUEST_WINDOW_MS)
   const at = new Intl.DateTimeFormat('en-US', {
     hour: 'numeric',
     minute: '2-digit',
