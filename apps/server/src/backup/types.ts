@@ -15,6 +15,12 @@ export interface BackupDb {
   inspect(path: string): DbInfo
   /** Problems SQLite itself finds in a database file; empty when it is sound. */
   integrityProblems(path: string): string[]
+  /**
+   * Anything in the file other than ordinary tables and indexes (triggers, views, virtual
+   * tables). Pond's own migrations create none, and a trigger can make the trial migration run
+   * forever, so a backup with any is refused.
+   */
+  unexpectedObjects(path: string): string[]
   /** Every stored encrypted value: columns ending in `_enc`, and encrypted settings. */
   encryptedValues(path: string): Iterable<string>
   /** How many core migrations this version of Pond has. */

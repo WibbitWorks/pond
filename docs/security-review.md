@@ -37,12 +37,42 @@ Verdict: **no high or medium problem found, and nothing that blocks a test relea
 
 This was a read of the places an attacker reaches first, not every line. Not reviewed, and still owed before 1.0.0:
 
-- Backup creation, the restore staging and swap code, and the file gate (`apps/server/src/backup/`, other than the archive reader).
 - Argon2 parameter tuning on a Pi, and the password strength check.
 - The Business pad's tax-ID reveal routes and the file store and content detection.
 - The CSV import parser, and the web app's own handling of errors and addresses.
 - Dependency licences, and a check that the production image has no test or development files.
 - Testing with tools: nobody has tried to attack a running Pond (for example by sending malformed requests, oversized bodies or a hostile backup file).
+
+## Backup and restore review (2026-12-02)
+
+A read of everything in `apps/server/src/backup/`, the backup routes and `repos/backupDb.ts`, at `main` after PR 44. **No high or medium problem found.** Six smaller differences, listed below; **B1 to B3 were fixed the same day.** Item B1 was also tried (a test database); the rest are from reading, not from running an attack.
+
+### What held
+
+- **The archive reader** accepts only paths the manifest lists, each once, with the exact size and checksum it states. The manifest must be the first entry (16 MB at most), every path must match a fixed shape with no dots (so no `..`), and links, folders, extended headers and trailing data are refused. Nothing is compressed, so a small file can't unpack into a huge one.
+- **Before any expensive work,** the unencrypted header is checked: only a passphrase header, and no more memory than Pond allows. The first-run screen allows only what Pond writes (work factor 18).
+- **Uploads** must say their size, stay under the limit, be `application/octet-stream` and uncompressed, and find three times their size free. Only one restore step runs at a time.
+- **Restore changes nothing live until the restart.** A safety copy comes first (and if it fails, nothing goes ahead). The swap is renames in the data folder with a journal and folder syncs; a power cut finishes or undoes it, and a restored database that won't open is put back. The journal's id is limited to letters, digits and dashes. Everyone is signed out afterwards.
+- **The uploaded database is opened read only with `trusted_schema` off** for the integrity, key and count checks, and every table and column name taken from it is quoted.
+- **Making a backup:** a SQLite snapshot (not a file copy), written to a `.partial` file, read back and checked in full before it takes its name; files `0600`; files can't be deleted while it runs. Downloads are single-use, tied to the session and expire after 15 minutes; a folder backup needs its marker file; tidying removes only this install's own names and only after a newer good backup.
+- **Links in the files folder** are never followed (only ordinary files with the file store's names are backed up).
+
+### Differences found
+
+| # | Severity | What | Recommendation |
+|---|---|---|---|
+| B1 | Low, fixed | **(Fixed 2026-12-02: such a backup is refused before any migration runs.)** **A crafted backup can hang Pond.** The trial migration opens the uploaded database for writing and runs Pond's migrations on it. A trigger in that file (for example one that runs an endless recursive query when a migration row is added) never finishes. The database library is synchronous, so the whole server freezes and the backup lock is never released; it needs a restart. **Tried:** a test database with such a trigger froze the trial migration for the full 20-second limit. Reachable with no account on the first-run restore screen, and by an administrator who restores a file from someone else. Live data is not touched | Refuse a backup whose database holds anything but ordinary tables and indexes (Pond's own migrations create no triggers or views), checked before the trial migration |
+| B2 | Low, fixed | **(Fixed 2026-12-02: a restore upload is cut off after 60 seconds with no bytes.)** **A first-run upload can hold the backup lock for as long as it likes.** Restore uploads are exempt from the 5-minute body deadline, and the lock is held while the body arrives. A slow or stalled upload started before the first account exists keeps every backup "busy" after the owner has signed up, until it ends or Pond restarts. First-run uploads are also not counted by the attempt limit, and a new upload throws away another person's staged restore | Replace the exemption with a stall timeout (no bytes for 60 seconds), which suits a big upload and stops a stuck one. Optionally count first-run uploads in the same limit as failed checks |
+| B3 | Low, fixed | **(Fixed 2026-12-02: the common-password check now applies; no generated-phrase suggestion in the screen yet.)** **The backup passphrase is only checked for length (12).** A backup holds the master key and all data, and is meant to leave the house, so this passphrase is the only thing an offline guesser faces (scrypt at 2^18 slows them, but a weak 12-character phrase still falls). Login passwords get the common-password check; this does not | Apply the same check, and suggest a generated phrase of several random words in the screen |
+| B4 | Info | **A signed-in administrator's restore accepts a file asking for 1 GB** (work factor 20), against a documented 256 MB and Pond's own work factor of 18. A Pi with 1 to 2 GB of memory could be killed by the memory use. The first-run screen already caps at 18 | Cap at 18 for everyone, or at 19 if a future Pond raises its own |
+| B5 | Info | **A restored copy keeps the install id,** so if it is pointed at the same backup folder (for example a trial restore on a second Pi sharing the share), its tidying treats the original's older backups as its own and removes those beyond "keep" | Give a restored Pond a new install id, which means older files are simply never tidied. Needs a decision |
+| B6 | Info | **A damaged database in a backup can end the check with a generic error** instead of "damaged backup" (for example a non-JSON settings value in the key check). It fails closed; only the wording is poor | Treat any failure in these checks as a damaged backup |
+
+### Not covered
+
+- Running the restore end to end on a Raspberry Pi, and timing the scrypt setting there (still open in `backup-design.md`).
+- The backup tests (read the code, not the tests), and a fuzzing run of the archive reader with hostile files.
+- The web screens for backup and restore.
 
 ## What I would fix, in order
 
@@ -50,4 +80,4 @@ This was a read of the places an attacker reaches first, not every line. Not rev
 2. Item 3, the repeated code. **Accepted for now.**
 3. The notes in items 5, 6, 7, 9 and 10, and item 8, in one docs-and-health change. **Done.**
 
-Next, read the "Not covered" list, starting with the backup code, since it takes untrusted files.
+Next: B1 to B3 (small, with tests), B4 to B6 as notes or small changes, then the rest of the "Not covered" lists.

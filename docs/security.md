@@ -62,9 +62,9 @@ Pond holds a household's complete financial picture, plus SSNs and EINs for busi
 
 ## Backups
 
-- A backup holds all data and the master key, protected only by its passphrase (age, scrypt). It is only as strong as that passphrase.
+- A backup holds all data and the master key, protected only by its passphrase (age, scrypt). It is only as strong as that passphrase: at least 12 characters, and not on the common-password list (a phrase of several random words is best).
 - Settings, making a backup and every restore step need an admin and the password re-check. A download is single-use and tied to the session that made it. On a new install, restore needs no account and closes once any account exists. Because anyone who can reach a new Pond can use it, a backup there may ask for no more than the scrypt work factor Pond writes (18; signed in, 20), and an address must wait after five failed checks. Someone on the network can still interrupt a first-run restore by uploading their own file.
-- Uploaded backups are untrusted: a strict archive reader, a staging folder, and checksum, integrity, key and version checks all pass before anything is replaced.
+- Uploaded backups are untrusted: a strict archive reader, a staging folder, and checksum, integrity, key and version checks all pass before anything is replaced. A backup whose database holds anything but ordinary tables and indexes (triggers, views, virtual tables) is refused before any migration runs, since a trigger could keep the trial migration running forever and freeze the server. Restore uploads have no overall time limit, but one that sends nothing for 60 seconds is cut off.
 - On this computer, backups are written only to the folder mounted for them. No local path is ever typed in the app.
 - Whoever can sign in to the storage account can read or delete the files there. Reading their contents also needs the backup passphrase.
 - Safety copies are unencrypted but never leave the data folder, beside the live database and key.
@@ -81,7 +81,7 @@ Pond holds a household's complete financial picture, plus SSNs and EINs for busi
 
 ## Application hardening
 
-- Helmet headers and a strict CSP: scripts, connections, images, styles and fonts only from Pond itself, and no inline scripts (inline styles are allowed, which Vuetify needs). A request that is slow to send its body is cut off after 5 minutes, except a backup upload; and the 7 MB CSV upload reader runs only for someone signed in. Vue templates escape output; `v-html` is banned on user data.
+- Helmet headers and a strict CSP: scripts, connections, images, styles and fonts only from Pond itself, and no inline scripts (inline styles are allowed, which Vuetify needs). A request that is slow to send its body is cut off after 5 minutes, except a restore upload, which is cut off after 60 seconds of silence; and the 7 MB CSV upload reader runs only for someone signed in. Vue templates escape output; `v-html` is banned on user data.
 - zod on every input; Drizzle for every query; upload size and type limits; uploaded files stored by UUID, never by user-supplied name.
 - `pnpm audit` in CI; the lockfile is committed; native dependencies limited and approved.
 - pino with a redaction list (passwords, tokens, access URLs, SSN, EIN, cookies). Errors returned to the client never include stack traces.
