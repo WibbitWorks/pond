@@ -7,12 +7,12 @@ describe('createApp: GET /api/health and API defaults', () => {
   /**
    * Function: GET /api/health
    * Inputs:   an app on fake repositories reporting schema version 1
-   * Expected: 200 with { status: "ok", version: "0.0.0", schemaVersion: 1 } and no login needed
+   * Expected: 200 with exactly { status: "ok" } and no login needed: no version or schema number
    */
-  it('reports status, version and schema version', async () => {
+  it('reports only that it is running', async () => {
     const res = await request(makeEnv().app).get('/api/health')
     expect(res.status).toBe(200)
-    expect(res.body).toEqual({ status: 'ok', version: '0.0.0', schemaVersion: 1 })
+    expect(res.body).toEqual({ status: 'ok' })
   })
 
   /**

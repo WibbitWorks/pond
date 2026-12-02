@@ -43,10 +43,7 @@ export function createApp(ctx: AppContext): Express {
   app.use('/api', bodyDeadline())
 
   // Unauthenticated by design: liveness only, no data.
-  app.use(
-    '/api/health',
-    healthRouter(() => ({ version: VERSION, schemaVersion: ctx.repos.system.schemaVersion() })),
-  )
+  app.use('/api/health', healthRouter())
 
   app.use('/api', sessionMiddleware(ctx.repos, ctx.now), csrfGuard)
 

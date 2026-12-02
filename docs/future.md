@@ -63,6 +63,12 @@ A public website that explains what Pond is and what it does. It should include 
 
 Today only an administrator links a SimpleFIN account, so a spouse's token goes to an admin, who sees her account names and types in Settings (not balances or transactions, which stay in their Spaces). Letting each person link their own SimpleFIN account from their own sign-in would need new permission rules for who may see and assign those accounts. Decision 11 in `simplefin-setup-design.md`.
 
+## Authenticator codes that can't be reused
+A TOTP code can be used again within its window (about 90 seconds). Fixing it means storing the last accepted code step per person, which is a schema change (migration, fixture and test). Revisit if Pond is ever exposed beyond the home network. See `security.md`.
+
+## Asking for a new password at first sign-in
+An account an administrator creates keeps the administrator's password until the person changes it. Forcing a change would need a flag on the account and a screen. See `security.md`.
+
 ## A simpler way to back up off-site
 Online backups through rclone were removed because setting them up asked too much of a home user (`simple-setup-design.md`). What's lost is automatic off-site backup. Only worth revisiting if someone can turn it on without a terminal or a pasted setup. Not planned.
 
