@@ -38,7 +38,6 @@ Verdict: **no high or medium problem found, and nothing that blocks a test relea
 This was a read of the places an attacker reaches first, not every line. Not reviewed, and still owed before 1.0.0:
 
 - Argon2 parameter tuning on a Pi, and the password strength check.
-- The Business pad's file store, content detection and documents routes.
 - The CSV import parser, and the web app's own handling of errors and addresses.
 - Dependency licences, and a check that the production image has no test or development files.
 - Testing with tools: nobody has tried to attack a running Pond (for example by sending malformed requests, oversized bodies or a hostile backup file).
@@ -97,6 +96,30 @@ A read of how the Business pad handles tax IDs (SSN, EIN or other): `lilypads/bu
 | T4 | Info, noted | **(Noted in `security.md`, 2026-12-02.)** **Deleting a person removes their record, documents and files, but not earlier backups, safety copies, or unused space in the database file.** The ID is still encrypted there, and a backup holds the key too | Say so in `security.md` (the same caveat as the typed-name cleanup) |
 
 An administrator being able to reveal every Space's tax IDs is by design, and worth knowing if one person's separate business (a spouse's, say) is a Space in a Pond whose administrator is someone else: they can see its people's IDs after a password re-check, and the reveal is recorded.
+
+## Documents and file store review (2026-12-02)
+
+A read of the Business pad's documents routes (`lilypads/business/src/documents.ts`), the host's upload and download handling (`apps/server/src/lilypads/files.ts` and `host.ts`), the file store (`apps/server/src/files/store.ts`), and the SDK's content detection and name cleaning (`packages/sdk/src/files.ts`). **No high or medium problem found.** Four smaller differences below, **all closed the same day** (D1 and D3 fixed, D2 and D4 noted in `security.md`). A new test (`apps/server/src/lilypads/business.test.ts`) pins down the documents behaviour through the real host. D1 was also tried: a document downloaded 6 minutes after sign-in, with no password asked.
+
+### What held
+
+- **Owners only:** list, upload, download and delete need the Space owner role and the pad being on. An editor gets 403 on all of them (tested), and the upload isn't even read until sign-in, CSRF, role and pad checks have passed.
+- **Judged by contents, not by name:** only PDF, JPEG and PNG are accepted, from the file's first bytes. An HTML page named `w4.pdf` is refused (tested). 15 MB at most, compressed uploads refused, and the 5-minute body deadline applies.
+- **Stored encrypted** with the master key (AES-256-GCM), with the pad, Space and file id authenticated, so a file copied or renamed elsewhere won't open. Files are named by Pond's own ids only (checked against a strict pattern, so an id can't be a path), written `0600` in `0700` folders, under a temporary name first and renamed.
+- **No stray files:** a request that fails after its file was stored removes the file (tested, including a person who doesn't exist).
+- **Inside the Space:** the file's location comes from the request's Space, so another Space's owner gets 404 for a document or a person that isn't theirs (tested).
+- **Downloads** are always attachments with the detected content type, `nosniff` and `no-store`, and a name cleaned of paths, control and direction-changing characters, with an ending that matches the contents.
+- **Deleting a person** removes their documents and files (the file first, so a stopped delete can be repeated), and removals wait while a backup runs.
+- **Audit:** added, downloaded and deleted are recorded with the document's id and its type only, never a name or contents.
+
+### Differences found
+
+| # | Severity | What | Recommendation |
+|---|---|---|---|
+| D1 | Low, fixed | **(Fixed 2026-12-02: the download route needs the re-check.)** **Documents download without the password re-check, but a typed tax ID needs it.** The document types include "Tax form" and "ID", which in practice means W-4s, W-9s and I-9s and licence scans: pages that carry the same SSNs. A signed-in owner can download them 6 minutes after signing in. Each download is audited and (since T1) names who asked | Add `reauth: true` to the download route. The host already sets `no-store` and records a `reauth_access` entry for such routes, and the web app already asks for the password when a download answers `reauth_required` |
+| D2 | Info, noted | **(Noted in `security.md`, 2026-12-02.)** **A file is judged by its first bytes only.** A PDF can carry scripts or embedded files that the person's own PDF reader may run. It is always downloaded, never opened inside Pond | Accepted for files an owner uploads themselves. Note in `security.md` |
+| D3 | Info, fixed | **(Fixed 2026-12-02: the name is cleaned when the document is added.)** **The stored file name is shown as typed;** only the download name is cleaned. Direction-changing characters could make a name read differently on screen | Clean the name with the same function when the document is added |
+| D4 | Info, noted | **(Noted in `security.md`, 2026-12-02.)** **A power cut in the middle of saving can leave a `.tmp` file** that nothing removes (it is not backed up, so it only takes space), and the folder isn't synced after the rename, so in a rare case a document could point at a missing file (download answers 404) | Fine as it is. Note in `security.md` |
 
 ## What I would fix, in order
 

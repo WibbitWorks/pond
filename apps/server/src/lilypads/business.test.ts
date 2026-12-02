@@ -1,4 +1,5 @@
 import { padModule as businessPad } from '@pond/lilypad-business'
+import request from 'supertest'
 import { describe, expect, it } from 'vitest'
 import { PASSWORD, bootstrapAdmin, createUser, makeEnv } from '../testing/harness'
 
@@ -148,6 +149,117 @@ describe('the Business pad on Pond', () => {
     const bad = await w.olga.client.post(w.url('/people'), { ...person, taxId: '!!SECRET!!' })
     expect(bad.status).toBe(400)
     expect(JSON.stringify(bad.body)).not.toContain('SECRET')
+  })
+
+  /**
+   * Function: the documents routes (upload, list, download) through the real host
+   * Inputs:   the owner uploads a pretend W-4 (a PDF) for a person; an editor tries to list,
+   *           upload and download; the owner uploads an HTML page named "w4.pdf", a file for a
+   *           person who doesn't exist, and a person's ID from another Space; the owner of a
+   *           second Space asks for the first Space's document; a file named with a
+   *           direction-changing character; a download 6 minutes after sign-in
+   * Expected: the owner's upload works; the stored name is cleaned and given an honest ending;
+   *           the download needs the password re-check, then arrives as an attachment with
+   *           nosniff and no-store;
+   *           the editor gets 403 on all three; the HTML page is refused (415) whatever its name;
+   *           the missing and other-Space person are 404 and leave no file behind; the second
+   *           Space can't reach the document (404); every stored file is accounted for
+   */
+  it('keeps documents to owners, judges files by contents and stays inside the Space', async () => {
+    const w = await world()
+    const PDF = Buffer.from('%PDF-1.7 a pretend W-4 for Pat Sample')
+    const send = (
+      who: { client: { jar: Map<string, string> } },
+      space: string,
+      query: string,
+      bytes: Buffer,
+    ) => {
+      const cookie = [...who.client.jar].map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('; ')
+      return request(w.env.app)
+        .post(`/api/spaces/${space}/lilypads/business/documents?${query}`)
+        .set('Content-Type', 'application/octet-stream')
+        .set('Cookie', cookie)
+        .set('x-csrf-token', who.client.jar.get('pond_csrf') ?? '')
+        .send(bytes)
+    }
+    const person = {
+      firstName: 'Pat',
+      lastName: 'Sample',
+      relationship: 'employee',
+      email: null,
+      phone: null,
+      address: null,
+      startDate: null,
+      endDate: null,
+    }
+    const personId = (await w.olga.client.post(w.url('/people'), person)).body.person.id
+    const made = await send(
+      w.olga,
+      w.biz,
+      `filename=w4.pdf&type=tax_form&personId=${personId}`,
+      PDF,
+    )
+    expect(made.status, JSON.stringify(made.body)).toBe(200)
+    const docId = made.body.id as string
+    expect(w.env.files.keys()).toHaveLength(1)
+
+    // The name is cleaned when stored: direction-changing characters go, the ending is honest
+    const listed = (await w.olga.client.get(w.url('/documents'))).body.documents
+    expect(listed[0].filename).toBe('w4.pdf')
+    const odd = await send(
+      w.olga,
+      w.biz,
+      'filename=' + encodeURIComponent('inv\u202Eoice') + '&type=other',
+      PDF,
+    )
+    const names = (await w.olga.client.get(w.url('/documents'))).body.documents.map(
+      (d: { filename: string }) => d.filename,
+    )
+    expect(odd.status).toBe(200)
+    expect(names).toContain('invoice.pdf')
+    await w.olga.client.delete(w.url(`/documents/${odd.body.id}`))
+
+    // Downloading needs the password re-check, like a typed tax ID
+    w.env.advance(6 * 60_000)
+    const first = await w.olga.client.get(w.url(`/documents/${docId}/download`))
+    expect(first.body.error).toBe('reauth_required')
+    await w.olga.client.post('/api/auth/reauth', { password: PASSWORD })
+    const download = await w.olga.client.get(w.url(`/documents/${docId}/download`))
+    expect(download.status).toBe(200)
+    expect(String(download.headers['content-disposition'])).toContain('attachment')
+    expect(download.headers['x-content-type-options']).toBe('nosniff')
+    expect(download.headers['cache-control']).toContain('no-store')
+
+    expect((await w.ed.client.get(w.url('/documents'))).status).toBe(403)
+    expect((await w.ed.client.get(w.url(`/documents/${docId}/download`))).status).toBe(403)
+    expect((await send(w.ed, w.biz, 'filename=x.pdf&type=other', PDF)).status).toBe(403)
+
+    const html = Buffer.from('<html><script>alert(1)</script></html>')
+    expect((await send(w.olga, w.biz, 'filename=w4.pdf&type=tax_form', html)).status).toBe(415)
+    expect(
+      (await send(w.olga, w.biz, 'filename=a.pdf&type=other&personId=nobody', PDF)).status,
+    ).toBe(404)
+
+    const second = (
+      await w.admin.client.post('/api/spaces', {
+        name: 'Second Goods',
+        type: 'business',
+        ownerUserId: w.olga.id,
+      })
+    ).body.space.id as string
+    await w.olga.client.put(`/api/spaces/${second}/pads/business/enabled`, { enabled: true })
+    const elsewhere = await send(
+      w.olga,
+      second,
+      `filename=a.pdf&type=other&personId=${personId}`,
+      PDF,
+    )
+    expect(elsewhere.status).toBe(404)
+    const reach = await w.olga.client.get(
+      `/api/spaces/${second}/lilypads/business/documents/${docId}/download`,
+    )
+    expect(reach.status).toBe(404)
+    expect(w.env.files.keys()).toHaveLength(1) // nothing left behind by the refused uploads
   })
 
   /**
