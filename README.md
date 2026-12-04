@@ -37,4 +37,4 @@ Forgot a password? Run this on the machine Pond runs on (add `--remove-2fa` for 
 pnpm --filter @pond/server pond admin reset-password <username>
 ```
 
-License: AGPL-3.0 (core); MIT (`packages/sdk` and the LilyPad template). The licence file for the core and the third-party notices are still to be added.
+License: AGPL-3.0 (core); MIT (`packages/sdk` and the LilyPad template). The licence file for the core is still to be added. Third-party notices are in `deploy/THIRD_PARTY_NOTICES.md` and travel with the production image.

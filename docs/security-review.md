@@ -191,6 +191,35 @@ A throwaway Pond on the development Mac, in production mode, with made-up users,
 
 Flooding or other attempts to overload Pond; Caddy and HTTPS in front of it; a real bank connection; a full restore; a Raspberry Pi.
 
+## Dependency and licence review (2026-12-04)
+
+What the production image ships: a reproduction of its package install from the lockfile (done on the development Mac, without building the image), a build of the web app, `pnpm audit`, the licence each package declares, and the pinned base images. **No known vulnerability in anything shipped, and no licence that clashes with AGPL-3.0.** The differences are below. This is not legal advice.
+
+### What held
+
+- **`pnpm audit --prod`:** no known vulnerabilities. CI runs the same check on every pull request.
+- **Server packages (114 on the Mac):** all MIT, ISC, BSD-3-Clause or Apache-2.0. **Web app bundle (11 packages):** MIT or Apache-2.0.
+- **Installing is held tight:** the lockfile is frozen, pnpm and both base images are fixed to exact versions, and only `argon2` and `esbuild` may run install scripts. Both native modules carry ready-built files for linux/arm64 and linux/amd64.
+- **Caddy** is pinned to what its `2` tag points at today.
+
+### Differences found
+
+| # | Severity | What | Recommendation |
+|---|---|---|---|
+| D1 | Medium, before any image is published, fixed | **(Fixed 2026-12-04: The web build writes its licence report; the image keeps it, with `deploy/THIRD_PARTY_NOTICES.md`, under `/app/licenses/`. A test fails if a server package ships no licence file and isn't named there, or has a licence that doesn't fit AGPL-3.0. The image itself hasn't been built with this yet.)** **The image doesn't carry the licence notices it must.** The built web app has none for its 11 packages (MIT and Apache-2.0 require them), and three server packages ship no licence file (`drizzle-orm`, `@epic-web/invariant`, the `esbuild` platform program). **Tried:** a web build searched for notices | Have the web build write its licence report (built into Vite, no new dependency) and add a notices file with the Apache-2.0 text and the three server packages. Already planned (`ship-design.md`, decision 12) |
+| D2 | Low | **The Node base image is behind.** It holds 26.13.1; 26.14.0 is out (not labelled a security release), and Node has announced security releases rated High for on or after 9 December 2026. Nothing tells us when a pinned version falls behind | Move the pin once the 9 December release is out, and check pins monthly or let Dependabot propose them |
+| D3 | Info, fixed | **(Fixed 2026-12-04: The workflow now has read-only access. Its actions are still named by tag.)** **The checking workflow has no `permissions:` limit** and names its actions by moving tags, so its access depends on the repository's settings | Give it read-only access |
+| D4 | Info | **Four moderate advisories in test-only packages** (`glob` and `minimatch`, under `@vue/test-utils`). Not shipped | Leave until the package updates |
+| D5 | Info | **The running app has no link to its source.** AGPL section 13 asks this of people who change Pond and let others use it over a network; a link makes that easy for them | A "Source code" link in Settings, if wanted |
+
+### Already known
+
+Pond has no root `LICENSE` file yet (waiting on the copyright holder), and the MIT SDK takes types from `@pond/shared`, which is part of the AGPL core (`lilypad-contract.md`: decide before publishing the SDK).
+
+### Not covered
+
+The Debian packages and Node itself inside the base image beyond the version (no image scanner was used), the image as actually built, and packages used only to develop or build.
+
 ## What I would fix, in order
 
 1. Items 1, 2 and 4 in one small change, with tests and a browser check for the policy. **Done.**
@@ -201,4 +230,6 @@ W1 to W5 are fixed (2026-12-04).
 
 P1 to P4 are fixed (2026-12-04), and the attacks were run again.
 
-Next: the rest of the "Not covered" lists.
+D1 and D3 of the dependency review are fixed (2026-12-04).
+
+Next: its D2 after 9 December, then the rest of the "Not covered" lists.

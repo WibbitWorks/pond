@@ -60,6 +60,9 @@ WORKDIR /app
 COPY --from=deps /app ./
 COPY --from=source /src ./
 COPY --from=web /app/apps/web/dist apps/web/dist
+# Third-party licences travel with the image. A build without the web report stops here.
+COPY --from=web /app/apps/web/dist/.vite/license.md licenses/web-app.md
+COPY --chmod=644 deploy/THIRD_PARTY_NOTICES.md licenses/
 COPY --chmod=755 deploy/pond /usr/local/bin/pond
 # The folders Pond may write to. A new Docker volume mounted on one takes this ownership.
 RUN install -d -o node -g node -m 700 /data /backups
