@@ -38,7 +38,7 @@ Verdict: **no high or medium problem found, and nothing that blocks a test relea
 This was a read of the places an attacker reaches first, not every line. Not reviewed, and still owed before 1.0.0:
 
 - Argon2 parameter tuning on a Pi, and the password strength check.
-- The CSV import parser, and the web app's own handling of errors and addresses.
+- The web app's own handling of errors and addresses.
 - Dependency licences, and a check that the production image has no test or development files.
 - Testing with tools: nobody has tried to attack a running Pond (for example by sending malformed requests, oversized bodies or a hostile backup file).
 
@@ -120,6 +120,28 @@ A read of the Business pad's documents routes (`lilypads/business/src/documents.
 | D2 | Info, noted | **(Noted in `security.md`, 2026-12-02.)** **A file is judged by its first bytes only.** A PDF can carry scripts or embedded files that the person's own PDF reader may run. It is always downloaded, never opened inside Pond | Accepted for files an owner uploads themselves. Note in `security.md` |
 | D3 | Info, fixed | **(Fixed 2026-12-02: the name is cleaned when the document is added.)** **The stored file name is shown as typed;** only the download name is cleaned. Direction-changing characters could make a name read differently on screen | Clean the name with the same function when the document is added |
 | D4 | Info, noted | **(Noted in `security.md`, 2026-12-02.)** **A power cut in the middle of saving can leave a `.tmp` file** that nothing removes (it is not backed up, so it only takes space), and the folder isn't synced after the rename, so in a rare case a document could point at a missing file (download answers 404) | Fine as it is. Note in `security.md` |
+
+## CSV import review (2026-12-02)
+
+A read of the import routes (`apps/server/src/routes/imports.ts`), the parser and column mapping (`apps/server/src/imports/`), the shared limits (`packages/shared/src/imports.ts`) and the way the web dialog sends a file. **No high or medium problem found.** Three smaller differences below, **closed the same day** (C1 and C2 fixed, C3 left for the Pi trial). Tried: the parser against hostile files at the size limit (now a permanent test), and an import of huge amounts followed by the reports.
+
+### What held
+
+- **Who and how big:** editors and owners only (a viewer gets 403, a stranger 401, tested); the file is read only for someone signed in; at most 6 million characters, 20,000 rows and 50 columns, checked while parsing; and an account from another Space answers 404 (tested).
+- **The parser is bounded.** Files at the limit made of nothing but line breaks, commas, quote marks, one huge cell, or millions of short rows each finish in about a quarter of a second or less, with a clear refusal where the limits apply. Nothing in it can loop, and it builds no patterns from the file.
+- **Two steps:** a preview saves nothing; the commit parses the file again and saves everything in one database transaction, each row with one split that equals the amount, so the splits-add-up rule holds.
+- **Money stays integer:** amounts are read as text into cents, with no floating point; European formats, scientific notation (`1e5`), hexadecimal and non-ASCII digits are refused rather than guessed.
+- **Duplicates** are compared only with the same account's transactions, and flagged for the person to decide, never dropped silently.
+- **Spreadsheet formulas** in a description are stored as text; every export escapes them (the Business pad's report export, checked earlier), and the screens show text, never markup.
+- **The batch** records only the file name and a row count in the audit log.
+
+### Differences found
+
+| # | Severity | What | Recommendation |
+|---|---|---|---|
+| C1 | Low, fixed | **(Fixed 2026-12-02: amounts over the manual limit are unusable rows; descriptions and payees are cut to 200 and 120.)** **Import skips the limits typing a transaction by hand has.** By hand an amount is at most 10 billion dollars, a description 200 characters and a payee 120. An import accepts an amount up to about 90 trillion dollars (the largest safe whole number of cents), and a description or payee as long as the whole file (3 million characters in the test). **Tried:** two such rows made the cash-flow report show 18,014,398,509,481,982 cents, which is past the safe range for whole numbers, so reports are no longer exact. An editor can do it on purpose, but so can a damaged file | Hold imported rows to the same limits: an amount over 10 billion dollars is an unusable row ("Amount is too large"), and a description and payee are cut to 200 and 120 characters (the preview shows what will be saved) |
+| C2 | Info, fixed | **(Fixed 2026-12-02: a year outside 1900 to 2199 is an unusable row, and a four-digit year is taken as written.)** **Dates are barely range-checked.** A four-digit year below 100 is read as 20xx (`0001-01-01` becomes 2001), and anything from year 100 to 9999 is accepted, while the reports cover 1900 to 2199 | A year outside 1900 to 2199 is an unusable row ("Date out of range") |
+| C3 | Info, noted | **(Noted 2026-12-02: add a 20,000-row import to the Pi trial.)** **A big import is one long synchronous step.** Committing 20,000 rows is a single database transaction, followed by the rules and events for each row, on the thread that serves everyone, and a preview of a 6 MB file costs about a quarter of a second each time with no limit on how often. Fine for a household, but not measured on a Raspberry Pi | Add a 20,000-row import to the Pi trial, and revisit only if it pauses Pond for more than a few seconds |
 
 ## What I would fix, in order
 

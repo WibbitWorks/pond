@@ -70,6 +70,10 @@ Only after items 1 to 5 have passed, and with a recent backup copied off the Pi.
 
 **Record:** each result and the Pi's log lines about it. If item 3 goes wrong, that is a release blocker.
 
+## 8b. A big CSV import
+
+From the CSV import review (C3): a file at the limit commits 20,000 rows in one database step, then runs the rules and events for each row, on the thread that serves everyone. With a made-up file of 20,000 rows (a date, a description and an amount each; nothing real), preview it and import it on the Pi, and note how long Pond stops answering. A few seconds is fine; a minute is not, and would mean lowering the row limit or doing the work in pieces. Use a throwaway account.
+
 ## 9. Update between releases
 
 **Can't be done yet:** there is no `0.9` release. It waits for M9b. Until then, repeat the update from `install.md` between two commits that change the database, as already done on 2026-11-27 and 2026-11-28.
@@ -80,7 +84,7 @@ Not a Pi task. It is a read of the whole app against `security.md`, fixing or no
 
 ## Order that works
 
-Item 1, then 2, then 3, 5, 4, then 8. Do 10 beforehand. Items 7 and 9 wait on time and on a release.
+Item 1, then 2, then 3, 5, 4, then 8 and 8b. Do 10 beforehand. Items 7 and 9 wait on time and on a release.
 
 ## Results
 
@@ -96,5 +100,6 @@ Item 1, then 2, then 3, 5, 4, then 8. Do 10 beforehand. Items 7 and 9 wait on ti
 | 5 USB drive | | | |
 | 7 SimpleFIN over a week | | | |
 | 8 Power cuts | | | |
+| 8b 20,000-row CSV import | | | |
 | 9 Update between releases | | | |
 | 10 Security review | | | |

@@ -1,4 +1,11 @@
-import { parseCents, type ColumnMap, type DateFormat } from '@pond/shared'
+import {
+  MAX_CENTS,
+  MAX_DESCRIPTION_CHARS,
+  MAX_PAYEE_CHARS,
+  parseCents,
+  type ColumnMap,
+  type DateFormat,
+} from '@pond/shared'
 
 // ---------- Dates ----------
 
@@ -16,6 +23,10 @@ const FORMATS: Record<
   'DD-MM-YYYY': { re: /^(\d{1,2})-(\d{1,2})-(\d{4})$/, order: ['d', 'm', 'y'] },
 }
 
+/** The years the reports cover; a date outside them is almost certainly a misreading. */
+const FIRST_YEAR = 1900
+const LAST_YEAR = 2199
+
 /** Strictly reads a date in the chosen format and returns YYYY-MM-DD, or null. Two-digit years are 20xx. */
 export function parseDateCell(value: string, format: DateFormat): string | null {
   const spec = FORMATS[format]
@@ -23,7 +34,9 @@ export function parseDateCell(value: string, format: DateFormat): string | null 
   if (!m) return null
   const parts: Record<string, number> = {}
   spec.order.forEach((k, i) => (parts[k] = Number(m[i + 1])))
-  const year = (parts.y as number) < 100 ? 2000 + (parts.y as number) : (parts.y as number)
+  // Only a two-digit format means 20xx; a four-digit year is taken as written.
+  const twoDigit = format.endsWith('YY') && !format.endsWith('YYYY')
+  const year = twoDigit ? 2000 + (parts.y as number) : (parts.y as number)
   const month = parts.m as number
   const day = parts.d as number
   const iso = `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
@@ -68,8 +81,12 @@ export function parseRows(rows: string[][], map: ColumnMap): ParsedRow[] {
   return data.map((cells, i): ParsedRow => {
     const cell = (idx: number | undefined) => (idx === undefined ? '' : (cells[idx] ?? ''))
     const rowNumber = i + 1
-    const description = cell(map.descriptionColumn)
-    const payee = map.payeeColumn !== undefined ? cell(map.payeeColumn) || null : null
+    // Cut to the length typing one in allows, so a damaged file can't store a huge text.
+    const cut = (s: string, max: number) =>
+      s.length > max ? [...s].slice(0, max).join('').trim() : s
+    const description = cut(cell(map.descriptionColumn), MAX_DESCRIPTION_CHARS)
+    const payee =
+      map.payeeColumn !== undefined ? cut(cell(map.payeeColumn), MAX_PAYEE_CHARS) || null : null
     const base = { rowNumber, description, payee }
 
     const dateText = cell(map.dateColumn)
@@ -82,6 +99,9 @@ export function parseRows(rows: string[][], map: ColumnMap): ParsedRow[] {
         amountCents: null,
         problem: `Unreadable date "${dateText.slice(0, 30)}"`,
       }
+    const year = Number(date.slice(0, 4))
+    if (year < FIRST_YEAR || year > LAST_YEAR)
+      return { ...base, date: null, amountCents: null, problem: 'Date out of range' }
 
     let amountCents: number | null
     if (map.amount.mode === 'single') {
@@ -108,6 +128,9 @@ export function parseRows(rows: string[][], map: ColumnMap): ParsedRow[] {
       amountCents = Math.abs(credit) - Math.abs(debit)
     }
     if (amountCents === 0) return { ...base, date, amountCents, problem: 'Amount is zero' }
+    // The same limit as typing one in, so totals stay exact.
+    if (Math.abs(amountCents) > MAX_CENTS)
+      return { ...base, date, amountCents: null, problem: 'Amount is too large' }
     if (!description && !payee)
       return { ...base, date, amountCents, problem: 'Missing description' }
     return {
