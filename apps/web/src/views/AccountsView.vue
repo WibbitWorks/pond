@@ -94,13 +94,21 @@ async function archive(a: AccountView) {
             as of {{ a.balanceDate }}
           </div>
         </v-card-text>
-        <v-card-actions v-if="space.canEdit.value">
-          <v-btn variant="text" size="small" @click="recordBalance(a)">Record balance</v-btn>
-          <v-btn variant="text" size="small" @click="edit(a)">Edit</v-btn>
-          <v-spacer />
-          <v-btn variant="text" size="small" @click="archive(a)">{{
-            a.archived ? 'Restore' : 'Archive'
-          }}</v-btn>
+        <v-card-actions class="flex-wrap">
+          <v-btn
+            variant="text"
+            size="small"
+            :to="{ path: '/transactions', query: { accountId: a.id } }"
+            >Transactions</v-btn
+          >
+          <template v-if="space.canEdit.value">
+            <v-btn variant="text" size="small" @click="recordBalance(a)">Record balance</v-btn>
+            <v-btn variant="text" size="small" @click="edit(a)">Edit</v-btn>
+            <v-spacer />
+            <v-btn variant="text" size="small" @click="archive(a)">{{
+              a.archived ? 'Restore' : 'Archive'
+            }}</v-btn>
+          </template>
         </v-card-actions>
       </v-card>
     </v-col>
