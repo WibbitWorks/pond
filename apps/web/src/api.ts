@@ -121,6 +121,7 @@ const MESSAGES: Record<string, string> = {
     'Part of this belongs to an archived Space, so it can’t be changed. Restore the Space first.',
   space_not_empty: 'This Space has records in it, so it can’t be deleted. Archive it instead.',
   reauth_required: 'Enter your password to see this.',
+  request_too_large: 'That is too big to send.',
   unauthenticated: 'You’ve been signed out. Sign in again.',
   file_too_large: 'That file is too big.',
   file_required: 'Choose a file first.',

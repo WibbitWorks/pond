@@ -127,74 +127,78 @@ export function authRouter(ctx: AppContext): Router {
       const body = req.body as z.infer<typeof loginBody>
       const ipKey = `ip:${ip(req)}`
       const userKey = `user:${body.username}`
-      const wait = Math.max(ctx.limiter.retryAfterMs(ipKey), ctx.limiter.retryAfterMs(userKey))
-      if (wait > 0) {
-        ctx.blocked.note(ip(req), wait, ctx.now().getTime())
-        res.setHeader('Retry-After', Math.ceil(wait / 1000))
+      const attempt = ctx.limiter.begin([ipKey, userKey])
+      if ('waitMs' in attempt) {
+        ctx.blocked.note(ip(req), attempt.waitMs, ctx.now().getTime())
+        res.setHeader('Retry-After', Math.ceil(attempt.waitMs / 1000))
         return sendError(res, 429, 'too_many_attempts')
       }
-
-      // What was typed as the username is never recorded: it may be a password typed in the
-      // wrong box. When it names an account, the entry points to the account instead.
-      const fail = (userId?: string) => {
-        const lockedIp = ctx.limiter.fail(ipKey)
-        const lockedUser = ctx.limiter.fail(userKey)
-        const detail = { ip: ip(req) }
-        audit({ action: 'auth.login_failed', targetType: 'user', targetId: userId, meta: detail })
-        if (lockedIp || lockedUser) {
-          audit({ action: 'auth.lockout', targetType: 'user', targetId: userId, meta: detail })
-        }
-        return sendError(res, 401, 'invalid_credentials')
-      }
-
-      const user = repos.users.findByUsername(body.username)
-      if (!user || user.status !== 'active') {
-        await verifyAgainstDummy(body.password)
-        return fail(user?.id)
-      }
-      if (!(await verifyPassword(user.passwordHash, body.password))) return fail(user.id)
-
-      if (user.totpEnabledAt && user.totpSecretEnc) {
-        if (!body.code) return sendError(res, 401, 'totp_required')
-        let ok = false
-        const digits = withoutSpaces(body.code)
-        if (/^\d{6}$/.test(digits)) {
-          ok = verifyTotp(ctx.crypto.decrypt(user.totpSecretEnc), digits)
-        } else {
-          const rc = repos.recoveryCodes.findUnused(user.id, hashRecoveryCode(body.code))
-          if (rc) {
-            repos.recoveryCodes.markUsed(rc.id, ctx.now().toISOString())
-            audit({
-              actorId: user.id,
-              action: 'auth.recovery_code_used',
-              targetType: 'user',
-              targetId: user.id,
-            })
-            ok = true
+      // Held until the check itself ends, so hanging up early doesn't free the place.
+      try {
+        // What was typed as the username is never recorded: it may be a password typed in the
+        // wrong box. When it names an account, the entry points to the account instead.
+        const fail = (userId?: string) => {
+          const lockedIp = ctx.limiter.fail(ipKey)
+          const lockedUser = ctx.limiter.fail(userKey)
+          const detail = { ip: ip(req) }
+          audit({ action: 'auth.login_failed', targetType: 'user', targetId: userId, meta: detail })
+          if (lockedIp || lockedUser) {
+            audit({ action: 'auth.lockout', targetType: 'user', targetId: userId, meta: detail })
           }
+          return sendError(res, 401, 'invalid_credentials')
         }
-        if (!ok) return fail(user.id)
-      }
 
-      ctx.limiter.success(userKey)
-      repos.users.update(user.id, { lastLoginAt: ctx.now().toISOString() })
-      audit({
-        actorId: user.id,
-        action: 'auth.login',
-        targetType: 'user',
-        targetId: user.id,
-        meta: { ip: ip(req) },
-      })
-      setSessionCookies(
-        res,
-        createSession(repos.sessions, user.id, meta(req), ctx.now()),
-        ctx.cookieSecure,
-      )
-      const totpEnabled = user.totpEnabledAt !== null
-      res.json({
-        user: publicUser({ ...user, totpEnabled }),
-        totpEnrollmentRequired: user.isAdmin && !totpEnabled,
-      })
+        const user = repos.users.findByUsername(body.username)
+        if (!user || user.status !== 'active') {
+          await verifyAgainstDummy(body.password)
+          return fail(user?.id)
+        }
+        if (!(await verifyPassword(user.passwordHash, body.password))) return fail(user.id)
+
+        if (user.totpEnabledAt && user.totpSecretEnc) {
+          if (!body.code) return sendError(res, 401, 'totp_required')
+          let ok = false
+          const digits = withoutSpaces(body.code)
+          if (/^\d{6}$/.test(digits)) {
+            ok = verifyTotp(ctx.crypto.decrypt(user.totpSecretEnc), digits)
+          } else {
+            const rc = repos.recoveryCodes.findUnused(user.id, hashRecoveryCode(body.code))
+            if (rc) {
+              repos.recoveryCodes.markUsed(rc.id, ctx.now().toISOString())
+              audit({
+                actorId: user.id,
+                action: 'auth.recovery_code_used',
+                targetType: 'user',
+                targetId: user.id,
+              })
+              ok = true
+            }
+          }
+          if (!ok) return fail(user.id)
+        }
+
+        ctx.limiter.success(userKey)
+        repos.users.update(user.id, { lastLoginAt: ctx.now().toISOString() })
+        audit({
+          actorId: user.id,
+          action: 'auth.login',
+          targetType: 'user',
+          targetId: user.id,
+          meta: { ip: ip(req) },
+        })
+        setSessionCookies(
+          res,
+          createSession(repos.sessions, user.id, meta(req), ctx.now()),
+          ctx.cookieSecure,
+        )
+        const totpEnabled = user.totpEnabledAt !== null
+        res.json({
+          user: publicUser({ ...user, totpEnabled }),
+          totpEnrollmentRequired: user.isAdmin && !totpEnabled,
+        })
+      } finally {
+        attempt.done()
+      }
     }),
   )
 
@@ -266,20 +270,31 @@ export function authRouter(ctx: AppContext): Router {
       const u = req.auth!.user
       const body = req.body as z.infer<typeof passwordBody>
       const key = `reauth:${u.id}`
-      if (ctx.limiter.retryAfterMs(key) > 0) return sendError(res, 429, 'too_many_attempts')
-      const row = repos.users.findById(u.id)
-      if (!row || !(await verifyPassword(row.passwordHash, body.currentPassword))) {
-        ctx.limiter.fail(key)
-        return sendError(res, 401, 'invalid_credentials')
+      const attempt = ctx.limiter.begin([key])
+      if ('waitMs' in attempt) return sendError(res, 429, 'too_many_attempts')
+      // Held until the check itself ends, so hanging up early doesn't free the place.
+      try {
+        const row = repos.users.findById(u.id)
+        if (!row || !(await verifyPassword(row.passwordHash, body.currentPassword))) {
+          ctx.limiter.fail(key)
+          return sendError(res, 401, 'invalid_credentials')
+        }
+        ctx.limiter.success(key)
+        const problem = checkPasswordStrength(body.newPassword, u.username)
+        if (problem) return sendError(res, 400, 'weak_password', { reason: problem })
+        repos.users.update(u.id, { passwordHash: await hashPassword(body.newPassword) })
+        revokeUserSessions(repos.sessions, u.id, req.auth!.sessionId) // security.md: revoke on password change
+        markReauth(repos.sessions, req.auth!.sessionId, ctx.now())
+        audit({
+          actorId: u.id,
+          action: 'auth.password_changed',
+          targetType: 'user',
+          targetId: u.id,
+        })
+        res.json({ ok: true })
+      } finally {
+        attempt.done()
       }
-      ctx.limiter.success(key)
-      const problem = checkPasswordStrength(body.newPassword, u.username)
-      if (problem) return sendError(res, 400, 'weak_password', { reason: problem })
-      repos.users.update(u.id, { passwordHash: await hashPassword(body.newPassword) })
-      revokeUserSessions(repos.sessions, u.id, req.auth!.sessionId) // security.md: revoke on password change
-      markReauth(repos.sessions, req.auth!.sessionId, ctx.now())
-      audit({ actorId: u.id, action: 'auth.password_changed', targetType: 'user', targetId: u.id })
-      res.json({ ok: true })
     }),
   )
 
@@ -291,16 +306,22 @@ export function authRouter(ctx: AppContext): Router {
     h(async (req, res) => {
       const u = req.auth!.user
       const key = `reauth:${u.id}`
-      if (ctx.limiter.retryAfterMs(key) > 0) return sendError(res, 429, 'too_many_attempts')
-      const row = repos.users.findById(u.id)
-      const pw = (req.body as z.infer<typeof reauthBody>).password
-      if (!row || !(await verifyPassword(row.passwordHash, pw))) {
-        ctx.limiter.fail(key)
-        return sendError(res, 401, 'invalid_credentials')
+      const attempt = ctx.limiter.begin([key])
+      if ('waitMs' in attempt) return sendError(res, 429, 'too_many_attempts')
+      // Held until the check itself ends, so hanging up early doesn't free the place.
+      try {
+        const row = repos.users.findById(u.id)
+        const pw = (req.body as z.infer<typeof reauthBody>).password
+        if (!row || !(await verifyPassword(row.passwordHash, pw))) {
+          ctx.limiter.fail(key)
+          return sendError(res, 401, 'invalid_credentials')
+        }
+        ctx.limiter.success(key)
+        markReauth(repos.sessions, req.auth!.sessionId, ctx.now())
+        res.json({ ok: true })
+      } finally {
+        attempt.done()
       }
-      ctx.limiter.success(key)
-      markReauth(repos.sessions, req.auth!.sessionId, ctx.now())
-      res.json({ ok: true })
     }),
   )
 

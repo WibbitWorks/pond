@@ -17,6 +17,11 @@ export const VERSION = '0.0.0'
 
 export type { AppContext }
 
+const UNREADABLE: Record<number, string> = {
+  413: 'request_too_large',
+  415: 'unsupported_content_type',
+}
+
 export function createApp(ctx: AppContext): Express {
   const app = express()
   app.disable('x-powered-by')
@@ -76,6 +81,14 @@ export function createApp(ctx: AppContext): Express {
   if (ctx.webDir) app.use(webRouter(ctx.webDir))
 
   const onError: ErrorRequestHandler = (err, _req, res, _next) => {
+    // A request that couldn't be read (broken JSON, too large, an unknown encoding or address)
+    // is the sender's mistake. The reader's message quotes what it choked on, which may be a
+    // password, so only the kind of error is ever logged.
+    const status: unknown = err?.status
+    if (typeof status === 'number' && status >= 400 && status < 500) {
+      ctx.log.debug({ err: { name: err?.name }, status }, 'unreadable request')
+      return void res.status(status).json({ error: UNREADABLE[status] ?? 'bad_request' })
+    }
     ctx.log.error({ err: { name: err?.name, message: err?.message } }, 'unhandled error')
     // Never return stack traces or internals to the client.
     res.status(500).json({ error: 'internal_error' })

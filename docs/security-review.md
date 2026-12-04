@@ -165,6 +165,32 @@ A read of the web app's request code, router, stores, sign-in screen and pad hos
 | W4 | Info, fixed | **(Fixed 2026-12-04: Changing from one Space to another now starts the page again, so old records are gone and a late answer has nowhere to land.)** **After switching Spaces, a failed or late answer can leave the other Space's records on screen** under the new Space's name. Only someone with access to both sees it, but it could lead to editing in the wrong place | Clear a page's records when the Space changes, and ignore an answer for a Space that is no longer chosen |
 | W5 | Info, fixed | **(Fixed 2026-12-04: Any other address now shows "That page doesn't exist".)** **An address that isn't a page shows an empty area** instead of saying so | A "That page doesn't exist" page |
 
+## Testing a running Pond (2026-12-04)
+
+A throwaway Pond on the development Mac, in production mode, with made-up users, two Spaces and both official apps, attacked over HTTP by script. It covered sign-in and sessions, forged requests (CSRF), every Space, app and administrator route as each kind of user, one Space's ids sent through another, malformed input, uploads, the spreadsheet export, and attempts to read files outside the web folder. **No high problem found.** Four differences below.
+
+### What held
+
+- **Access:** 236 requests as the wrong person or nobody (signed out, not a member, viewer on a change, editor on an owner action, ordinary user on an administrator route) were all refused as expected.
+- **Spaces stay apart:** sending another Space's account, category, transaction, rule or app record through one's own Space was refused or found nothing, and nothing changed.
+- **Sessions:** forged and planted cookies don't work; signing out, changing the password and disabling a user end sessions at once; a forged or borrowed CSRF token is refused; another website gets no cross-origin permission.
+- **First run is closed** once an account exists, and an administrator without a second factor can only set one up. A recovery code works once.
+- **Files and pages:** no request for a file outside the web folder was answered. A file that only claims to be a PDF is refused, a hostile document name is cleaned, and cells that could run as spreadsheet formulas are escaped.
+- **Forged forwarding addresses** sent straight to Pond didn't get around the sign-in wait.
+
+### Differences found
+
+| # | Severity | What | Recommendation |
+|---|---|---|---|
+| P1 | Medium, fixed | **(Fixed 2026-12-04: An attempt now takes a place when it starts: a name or address has only as many places as it has free failures left, then one. Re-run: of 60 sign-ins sent together 5 were checked and 55 refused, and the same for the re-check.)** **The wait after wrong passwords doesn't hold against guesses sent all at once.** The count is checked before the password and raised only after, so every request already on its way is checked too. **Tried:** 60 sign-ins sent together were all checked, and the one with the right password got in; the same happened with 40 password re-checks. Password change is written the same way (from reading). It also lets someone who knows an administrator's password try many second-factor codes in one go | Count an attempt before checking it, so no more than the allowed number can be waiting for one username or address |
+| P2 | Low, fixed | **(Fixed 2026-12-04: Unreadable requests are logged only at debug level, as the kind of error and never its message.)** **A badly formed request can put part of itself into the log.** The reader's error message quotes the text it choked on, and Pond logs that message. **Tried:** part of a made-up password in broken sign-in JSON appeared in the log, against the rule that secrets are never logged. The web app doesn't send broken requests, so it takes another program or a damaged request | Log the kind of error only, never its message, for requests that can't be read |
+| P3 | Low, fixed | **(Fixed 2026-12-04: They now answer 400, 413 or 415, and are not logged as errors.)** **Requests Pond can't read answer "internal error" (500)** instead of saying the request was bad: broken JSON, a body that is too large, an unknown encoding, a malformed address. Each is logged as an unexpected error, which anyone can do without signing in. **Tried:** all four | Answer with the 400-range status the error already carries. One change fixes P2 and P3 |
+| P4 | Info, fixed | **(Fixed 2026-12-04: A trailing dot is ignored before the name is checked.)** **The bank-address filter lets a trailing dot through:** `localhost.`, `name.local.` and `name.internal.` pass, though security.md says they are refused. Administrator only, port 443 with a valid certificate, and redirects are refused. **Tried:** the filter alone, with no request made | Ignore a trailing dot before checking the name |
+
+### Not tried
+
+Flooding or other attempts to overload Pond; Caddy and HTTPS in front of it; a real bank connection; a full restore; a Raspberry Pi.
+
 ## What I would fix, in order
 
 1. Items 1, 2 and 4 in one small change, with tests and a browser check for the policy. **Done.**
@@ -172,5 +198,7 @@ A read of the web app's request code, router, stores, sign-in screen and pad hos
 3. The notes in items 5, 6, 7, 9 and 10, and item 8, in one docs-and-health change. **Done.**
 
 W1 to W5 are fixed (2026-12-04).
+
+P1 to P4 are fixed (2026-12-04), and the attacks were run again.
 
 Next: the rest of the "Not covered" lists.
