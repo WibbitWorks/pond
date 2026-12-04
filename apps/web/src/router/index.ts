@@ -72,6 +72,12 @@ const router = createRouter({
       component: () => import('../views/EnrollTotpView.vue'),
       meta: { layout: 'auth' },
     },
+    // Last: any other address.
+    {
+      path: '/:unknown(.*)*',
+      name: 'not-found',
+      component: () => import('../views/NotFoundView.vue'),
+    },
   ],
 })
 

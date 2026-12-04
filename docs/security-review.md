@@ -38,7 +38,6 @@ Verdict: **no high or medium problem found, and nothing that blocks a test relea
 This was a read of the places an attacker reaches first, not every line. Not reviewed, and still owed before 1.0.0:
 
 - Argon2 parameter tuning on a Pi, and the password strength check.
-- The web app's own handling of errors and addresses.
 - Dependency licences, and a check that the production image has no test or development files.
 - Testing with tools: nobody has tried to attack a running Pond (for example by sending malformed requests, oversized bodies or a hostile backup file).
 
@@ -143,10 +142,35 @@ A read of the import routes (`apps/server/src/routes/imports.ts`), the parser an
 | C2 | Info, fixed | **(Fixed 2026-12-02: a year outside 1900 to 2199 is an unusable row, and a four-digit year is taken as written.)** **Dates are barely range-checked.** A four-digit year below 100 is read as 20xx (`0001-01-01` becomes 2001), and anything from year 100 to 9999 is accepted, while the reports cover 1900 to 2199 | A year outside 1900 to 2199 is an unusable row ("Date out of range") |
 | C3 | Info, noted | **(Noted 2026-12-02: add a 20,000-row import to the Pi trial.)** **A big import is one long synchronous step.** Committing 20,000 rows is a single database transaction, followed by the rules and events for each row, on the thread that serves everyone, and a preview of a 6 MB file costs about a quarter of a second each time with no limit on how often. Fine for a household, but not measured on a Raspberry Pi | Add a 20,000-row import to the Pi trial, and revisit only if it pauses Pond for more than a few seconds |
 
+## Web app errors and addresses review (2026-12-04)
+
+A read of the web app's request code, router, stores, sign-in screen and pad host (`apps/web/src/`), and a search of it and the pads for unsafe page, storage and navigation calls. **No high or medium problem found.** Five smaller differences below. Tried: opening the web app with no server behind it (W1), and reading the headers of two signed-in API responses (W3). The rest is from reading.
+
+### What held
+
+- **Nothing is inserted as markup:** no `v-html`, `innerHTML` or `eval` anywhere in the web app or pads. Error text, whether from the app's own list or the server's cleaned message, is shown as plain text.
+- **The "next" address after sign-in can't leave Pond.** It must start with `/`, and the router writes it as a path on Pond's own host (it prefixes `/.`), so `//another-site` stays inside Pond.
+- **Little is kept in the browser:** only the last chosen Space's id in local storage. The session cookie can't be read by scripts, and nothing is written to the console.
+- **Outside links** (SimpleFIN) open with `noopener noreferrer`.
+- **The password re-check dialog belongs to the core app;** a pad only learns whether it succeeded.
+- **Pages a person may not use** say they aren't available; the server decides access in any case.
+
+### Differences found
+
+| # | Severity | What | Recommendation |
+|---|---|---|---|
+| W1 | Low, fixed | **(Fixed 2026-12-04: The app now says "Can't reach Pond" with a Try again button.)** **If Pond can't be reached, the app is a blank screen.** The first thing it does is ask who is signed in; when that fails (Pond restarting after a restore or update, or stopped), the app never starts and says nothing. **Tried:** with no server behind it the page stayed empty, with only an error in the browser's console | Show "Can't reach Pond" with a Try again button |
+| W2 | Low, fixed | **(Fixed 2026-12-04: A 401 "unauthenticated" from any request now loads the sign-in page afresh, keeping the address to return to; a wrong password or code is not treated this way.)** **A session that ends while the app is open isn't noticed.** Only the first load treats a refusal as "signed out". Afterwards each action says "Something went wrong (unauthenticated)", the records stay on screen, and **Sign out does nothing** because the server refuses it too; only reloading helps | On a 401 from any request, clear what is on screen and go to the sign-in page |
+| W3 | Low, fixed | **(Fixed 2026-12-04: Every `/api` response now carries `Cache-Control: no-store`.)** **API answers don't forbid storing.** Signed-in responses carry no `Cache-Control`, so a browser may keep copies of accounts and transactions in its disk cache after sign-out, which matters on a shared computer. **Tried:** the sign-in and Spaces responses had no `Cache-Control` header | Send `Cache-Control: no-store` on every `/api` response (the downloads and reveals that already set it are unchanged) |
+| W4 | Info, fixed | **(Fixed 2026-12-04: Changing from one Space to another now starts the page again, so old records are gone and a late answer has nowhere to land.)** **After switching Spaces, a failed or late answer can leave the other Space's records on screen** under the new Space's name. Only someone with access to both sees it, but it could lead to editing in the wrong place | Clear a page's records when the Space changes, and ignore an answer for a Space that is no longer chosen |
+| W5 | Info, fixed | **(Fixed 2026-12-04: Any other address now shows "That page doesn't exist".)** **An address that isn't a page shows an empty area** instead of saying so | A "That page doesn't exist" page |
+
 ## What I would fix, in order
 
 1. Items 1, 2 and 4 in one small change, with tests and a browser check for the policy. **Done.**
 2. Item 3, the repeated code. **Accepted for now.**
 3. The notes in items 5, 6, 7, 9 and 10, and item 8, in one docs-and-health change. **Done.**
+
+W1 to W5 are fixed (2026-12-04).
 
 Next: the rest of the "Not covered" lists.

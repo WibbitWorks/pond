@@ -5,6 +5,7 @@ import { useTheme } from 'vuetify'
 import BackupWarningBanner from '../components/backups/BackupWarningBanner.vue'
 import ReauthDialog from '../components/common/ReauthDialog.vue'
 import FirstSpacePrompt from '../components/spaces/FirstSpacePrompt.vue'
+import { useSpaceSwitches } from '../composables/spaceSwitches'
 import { coreNav } from '../router'
 import { useAuthStore } from '../stores/auth'
 import { usePadsStore } from '../stores/pads'
@@ -16,6 +17,7 @@ const isDark = () => theme.global.current.value.dark
 const auth = useAuthStore()
 const spaces = useSpacesStore()
 const pads = usePadsStore()
+const spaceSwitches = useSpaceSwitches(() => spaces.active?.id)
 const router = useRouter()
 const route = useRoute()
 // Every page but Settings is about a Space, so without one they'd only be empty or broken.
@@ -122,7 +124,7 @@ const toggleTheme = () => theme.change(isDark() ? 'light' : 'dark')
     <v-container fluid class="pa-6">
       <BackupWarningBanner v-if="auth.user?.isAdmin" />
       <FirstSpacePrompt v-if="needsSpace" />
-      <router-view v-else :key="spaces.spaces.length ? 'ready' : 'empty'" />
+      <router-view v-else :key="`${spaces.spaces.length ? 'ready' : 'empty'}-${spaceSwitches}`" />
     </v-container>
   </v-main>
 </template>

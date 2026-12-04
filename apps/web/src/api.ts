@@ -10,6 +10,18 @@ export class ApiError extends Error {
   }
 }
 
+let sessionEnded: (() => void) | null = null
+/** Called when the server says there is no signed-in session any more. */
+export function whenSessionEnds(handler: (() => void) | null): void {
+  sessionEnded = handler
+}
+
+/** A refusal for want of a session, not a wrong password or code (which are also 401). */
+function noticeEndedSession(error: ApiError): ApiError {
+  if (error.status === 401 && error.code === 'unauthenticated') sessionEnded?.()
+  return error
+}
+
 function csrfToken(): string | undefined {
   return document.cookie
     .split('; ')
@@ -24,7 +36,7 @@ function csrfHeaders(method: string): Record<string, string> {
 
 async function failure(res: Response): Promise<ApiError> {
   const data = (await res.json().catch(() => ({}))) as Record<string, unknown>
-  return new ApiError(res.status, String(data.error ?? 'error'), data)
+  return noticeEndedSession(new ApiError(res.status, String(data.error ?? 'error'), data))
 }
 
 /** Sends a file as the raw request body (LilyPad upload routes). */
@@ -70,7 +82,8 @@ export async function api<T = Record<string, unknown>>(
     body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
   })
   const data = (await res.json().catch(() => ({}))) as Record<string, unknown>
-  if (!res.ok) throw new ApiError(res.status, String(data.error ?? 'error'), data)
+  if (!res.ok)
+    throw noticeEndedSession(new ApiError(res.status, String(data.error ?? 'error'), data))
   return data as T
 }
 
@@ -108,6 +121,7 @@ const MESSAGES: Record<string, string> = {
     'Part of this belongs to an archived Space, so it can’t be changed. Restore the Space first.',
   space_not_empty: 'This Space has records in it, so it can’t be deleted. Archive it instead.',
   reauth_required: 'Enter your password to see this.',
+  unauthenticated: 'You’ve been signed out. Sign in again.',
   file_too_large: 'That file is too big.',
   file_required: 'Choose a file first.',
   unsupported_file_type: "That kind of file isn't accepted here.",
