@@ -1,5 +1,5 @@
 import request from 'supertest'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { createApp } from './app'
 import { bootstrapAdmin, makeEnv } from './testing/harness'
 
@@ -26,6 +26,29 @@ describe('createApp: GET /api/health and API defaults', () => {
     expect((await request(env.app).get('/api/health')).headers['cache-control']).toBe('no-store')
     expect((await admin.client.get('/api/auth/me')).headers['cache-control']).toBe('no-store')
     expect((await request(env.app).get('/api/spaces')).headers['cache-control']).toBe('no-store')
+  })
+
+  /**
+   * Function: the error handler, for requests that can't be read
+   * Inputs:   sign-in with broken JSON holding "SECRET-IN-BODY", a body over 1 MB, an unknown
+   *           character set, and a broken address
+   * Expected: 400, 413, 415 and 400 (not 500); nothing is logged as an error and the body's
+   *           text is in no log line
+   */
+  it('answers unreadable requests as the sender’s mistake and logs none of them', async () => {
+    const env = makeEnv()
+    const error = vi.spyOn(env.ctx.log, 'error')
+    const debug = vi.spyOn(env.ctx.log, 'debug')
+    const send = (body: string, type = 'application/json') =>
+      request(env.app).post('/api/auth/login').set('Content-Type', type).send(body)
+    const broken = await send('{"password": SECRET-IN-BODY}')
+    expect([broken.status, broken.body]).toEqual([400, { error: 'bad_request' }])
+    const large = await send(JSON.stringify({ password: 'x'.repeat(1_100_000) }))
+    expect([large.status, large.body]).toEqual([413, { error: 'request_too_large' }])
+    expect((await send('{}', 'application/json; charset=latin9')).status).toBe(415)
+    expect((await request(env.app).get('/api/spaces/%E0%A4%A')).status).toBe(400)
+    expect(error).not.toHaveBeenCalled()
+    expect(JSON.stringify(debug.mock.calls)).not.toContain('SECRET')
   })
 
   /**

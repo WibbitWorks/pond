@@ -32,7 +32,8 @@ export function assertSafeUrl(raw: string): URL {
   } catch {
     throw new SimpleFinError('invalid_token', 'That does not contain a valid URL.')
   }
-  const host = url.hostname.toLowerCase()
+  // "localhost." is the same machine as "localhost", so a trailing dot is ignored.
+  const host = url.hostname.toLowerCase().replace(/\.+$/, '')
   const bad =
     url.protocol !== 'https:' ||
     (url.port !== '' && url.port !== '443') ||

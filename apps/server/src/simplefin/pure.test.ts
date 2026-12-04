@@ -72,7 +72,7 @@ describe('decodeSetupToken(token) and assertSafeUrl(url)', () => {
   })
   /**
    * Inputs:   http://, localhost, 127.0.0.1, 10.0.0.5, 192.168.1.1, 172.16.0.1, 169.254.1.1,
-   *           [::1], a bare hostname, a custom port, printer.local
+   *           [::1], a bare hostname, a custom port, printer.local, and local names with a trailing dot
    * Expected: each refused with "unsafe_url" (Pond must not be pointed at the home network)
    */
   it('refuses non-https and private or local addresses', () => {
@@ -88,6 +88,9 @@ describe('decodeSetupToken(token) and assertSafeUrl(url)', () => {
       'https://intranet/x',
       'https://bridge.simplefin.org:8443/x',
       'https://printer.local/x',
+      'https://localhost./x',
+      'https://printer.local./x',
+      'https://nas.internal./x',
     ]) {
       expect(
         code(() => assertSafeUrl(bad)),

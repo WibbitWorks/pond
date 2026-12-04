@@ -375,6 +375,58 @@ describe('POST /api/auth/login', () => {
   })
 
   /**
+   * Inputs:   20 sign-ins for "sam" sent at once, all with wrong passwords; then, once the wait
+   *           is over, the right password
+   * Expected: only 5 are checked (401), the other 15 are refused (429); later sign-in works
+   */
+  it('checks no more guesses than the limit when they arrive all at once', async () => {
+    const env = makeEnv()
+    await createUser(env, await bootstrapAdmin(env), 'sam')
+    const results = await Promise.all(
+      Array.from({ length: 20 }, () =>
+        new Client(env.app, '10.9.9.9').post('/api/auth/login', {
+          username: 'sam',
+          password: 'wrong-password-123',
+        }),
+      ),
+    )
+    const statuses = results.map((r) => r.status)
+    expect(statuses.filter((s) => s === 401)).toHaveLength(5)
+    expect(statuses.filter((s) => s === 429)).toHaveLength(15)
+    env.advance(31_000)
+    const later = await new Client(env.app, '10.9.9.9').post('/api/auth/login', {
+      username: 'sam',
+      password: PASSWORD,
+    })
+    expect(later.status).toBe(200)
+  })
+
+  /**
+   * Inputs:   signed in as "sam", 20 password re-checks at once with wrong passwords, then 20
+   *           password changes at once with a wrong current password after the wait
+   * Expected: 5 re-checks are checked (401) and 15 refused (429); after the wait only 1 password
+   *           change is checked
+   */
+  it('holds the same limit for the password re-check and password change', async () => {
+    const env = makeEnv()
+    const sam = await createUser(env, await bootstrapAdmin(env), 'sam')
+    const all = async (path: string, body: object) =>
+      (await Promise.all(Array.from({ length: 20 }, () => sam.client.post(path, body)))).map(
+        (r) => r.status,
+      )
+    const rechecks = await all('/api/auth/reauth', { password: 'wrong-password-123' })
+    expect(rechecks.filter((s) => s === 401)).toHaveLength(5)
+    expect(rechecks.filter((s) => s === 429)).toHaveLength(15)
+    env.advance(31_000)
+    const changes = await all('/api/auth/password', {
+      currentPassword: 'wrong-password-123',
+      newPassword: 'another-long-password-9',
+    })
+    expect(changes.filter((s) => s === 401)).toHaveLength(1)
+    expect(changes.filter((s) => s === 429)).toHaveLength(19)
+  })
+
+  /**
    * Inputs:   failed sign-ins typing a made-up password as the username (until locked out), and
    *           one for the real account "sam"
    * Expected: entries keep the address and, for a real account, which account; the typed text
