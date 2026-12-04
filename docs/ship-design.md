@@ -30,7 +30,7 @@ As built:
 
 - Outdated text in the README and the spec docs was corrected (2026-11-28).
 
-Still to build in M9a: licence files.
+Third-party notices are in the image (2026-12-04): `/app/licenses/`. Still to build in M9a: the root `LICENSE`.
 
 ## Where things stood before M9a
 
