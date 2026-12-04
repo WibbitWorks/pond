@@ -41,6 +41,11 @@ export function createApp(ctx: AppContext): Express {
     }),
   )
   app.use('/api', bodyDeadline())
+  // Nothing from the API may be kept by a browser: on a shared computer it would outlive sign-out.
+  app.use('/api', (_req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store')
+    next()
+  })
 
   // Unauthenticated by design: liveness only, no data.
   app.use('/api/health', healthRouter())

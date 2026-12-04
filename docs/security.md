@@ -34,6 +34,7 @@ Pond holds a household's complete financial picture, plus SSNs and EINs for busi
 
 - Random 256-bit token in an `HttpOnly`, `Secure`, `SameSite=Strict` cookie. Only a hash of the token is stored.
 - 12-hour idle timeout (kept by the server, which moves it with use), 30-day absolute limit (also the cookie's own lifetime). Sessions are revoked on password change and when an admin disables the user.
+- When a session ends while the web app is open, the next request sends the browser to a fresh sign-in page, so records don't stay on screen. No `/api` response may be stored by the browser (`Cache-Control: no-store`).
 - CSRF: SameSite=Strict plus a double-submit token on state-changing requests.
 - **Re-authentication:** revealing an SSN or EIN, changing security settings, exporting a backup, or restoring requires the password again within the last 5 minutes (`sessions.reauth_at`).
 

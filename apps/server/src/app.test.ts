@@ -1,7 +1,7 @@
 import request from 'supertest'
 import { describe, expect, it } from 'vitest'
 import { createApp } from './app'
-import { makeEnv } from './testing/harness'
+import { bootstrapAdmin, makeEnv } from './testing/harness'
 
 describe('createApp: GET /api/health and API defaults', () => {
   /**
@@ -13,6 +13,19 @@ describe('createApp: GET /api/health and API defaults', () => {
     const res = await request(makeEnv().app).get('/api/health')
     expect(res.status).toBe(200)
     expect(res.body).toEqual({ status: 'ok' })
+  })
+
+  /**
+   * Function: caching of API answers
+   * Inputs:   GET /api/health, a signed-in GET /api/auth/me, and a refused GET /api/spaces
+   * Expected: each answer carries "Cache-Control: no-store"
+   */
+  it('tells the browser to keep nothing from the API', async () => {
+    const env = makeEnv()
+    const admin = await bootstrapAdmin(env)
+    expect((await request(env.app).get('/api/health')).headers['cache-control']).toBe('no-store')
+    expect((await admin.client.get('/api/auth/me')).headers['cache-control']).toBe('no-store')
+    expect((await request(env.app).get('/api/spaces')).headers['cache-control']).toBe('no-store')
   })
 
   /**
