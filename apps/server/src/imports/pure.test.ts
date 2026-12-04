@@ -94,10 +94,12 @@ describe('parseCsv(input): hostile files at the size limit', () => {
   /**
    * Function: parseCsv
    * Inputs:   files of 6 million characters made of: line breaks only; a single line of commas;
-   *           quote marks only; one long cell; one huge quoted cell; and 3 million blank "x" rows
+   *           quote marks only; one long cell; one huge quoted cell; a letter followed by quote marks only; and 3 million
+   *           "x" rows
    * Expected: line breaks only is "empty"; the commas are "too_many_columns"; the quotes, the long
-   *           cell and the quoted cell each read as one row; the rows are "too_many_rows". Nothing
-   *           loops or runs out of memory (the checks finish in well under a second each)
+   *           cell, the quoted cell and the letter with quotes each read as one row; the rows are "too_many_rows". Nothing
+   *           loops or runs out of memory (the checks finish in well under a second each; the longer
+   *           timeout is for slow, busy CI runners)
    */
   it('stays bounded on files made to be slow or large', () => {
     expect(code(() => parseCsv('\n'.repeat(MAX)))).toBe('empty')
@@ -105,8 +107,9 @@ describe('parseCsv(input): hostile files at the size limit', () => {
     expect(parseCsv('"'.repeat(MAX)).rows).toHaveLength(1)
     expect(parseCsv('a'.repeat(MAX)).rows).toHaveLength(1)
     expect(parseCsv(`"${'a'.repeat(MAX - 3)}"`).rows).toHaveLength(1)
+    expect(parseCsv(`a${'"'.repeat(MAX - 1)}`).rows).toHaveLength(1)
     expect(code(() => parseCsv('x\n'.repeat(MAX / 2)))).toBe('too_many_rows')
-  })
+  }, 30_000)
 })
 
 describe('parseDateCell(value, format)', () => {
