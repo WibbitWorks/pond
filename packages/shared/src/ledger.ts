@@ -15,8 +15,14 @@ export const isoDateSchema = z
     return !Number.isNaN(t.getTime()) && t.toISOString().slice(0, 10) === d
   }, 'Not a real date')
 
+/** The largest amount of one transaction, in cents (10 billion dollars). */
+export const MAX_CENTS = 1e12
 /** Whole cents; limited so sums can never leave JavaScript's safe integer range. */
-export const centsSchema = z.number().int().min(-1e12).max(1e12)
+export const centsSchema = z.number().int().min(-MAX_CENTS).max(MAX_CENTS)
+
+/** The longest a transaction's description and payee may be (typed by hand or imported). */
+export const MAX_DESCRIPTION_CHARS = 200
+export const MAX_PAYEE_CHARS = 120
 
 export const accountTypes = [
   'checking',
@@ -110,8 +116,8 @@ export const createTransactionSchema = z.object({
   accountId: z.string().min(1),
   date: isoDateSchema,
   amountCents: centsSchema.refine((n) => n !== 0, "Amount can't be zero"),
-  description: text(200),
-  payee: text(120).optional(),
+  description: text(MAX_DESCRIPTION_CHARS),
+  payee: text(MAX_PAYEE_CHARS).optional(),
   memo: z.string().trim().max(500).optional(),
   pending: z.boolean().optional(),
   /** Omit for the common case: one split covering everything, uncategorized, in this Space. */
@@ -123,8 +129,8 @@ export const updateTransactionSchema = z
   .object({
     date: isoDateSchema,
     amountCents: centsSchema.refine((n) => n !== 0, "Amount can't be zero"),
-    description: text(200),
-    payee: text(120).nullable(),
+    description: text(MAX_DESCRIPTION_CHARS),
+    payee: text(MAX_PAYEE_CHARS).nullable(),
     memo: z.string().trim().max(500).nullable(),
     pending: z.boolean(),
     private: z.boolean(),

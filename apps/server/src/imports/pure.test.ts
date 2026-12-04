@@ -89,6 +89,26 @@ describe('parseCsv(text, delimiter?)', () => {
   })
 })
 
+describe('parseCsv(input): hostile files at the size limit', () => {
+  const MAX = 6_000_000
+  /**
+   * Function: parseCsv
+   * Inputs:   files of 6 million characters made of: line breaks only; a single line of commas;
+   *           quote marks only; one long cell; one huge quoted cell; and 3 million blank "x" rows
+   * Expected: line breaks only is "empty"; the commas are "too_many_columns"; the quotes, the long
+   *           cell and the quoted cell each read as one row; the rows are "too_many_rows". Nothing
+   *           loops or runs out of memory (the checks finish in well under a second each)
+   */
+  it('stays bounded on files made to be slow or large', () => {
+    expect(code(() => parseCsv('\n'.repeat(MAX)))).toBe('empty')
+    expect(code(() => parseCsv(','.repeat(MAX)))).toBe('too_many_columns')
+    expect(parseCsv('"'.repeat(MAX)).rows).toHaveLength(1)
+    expect(parseCsv('a'.repeat(MAX)).rows).toHaveLength(1)
+    expect(parseCsv(`"${'a'.repeat(MAX - 3)}"`).rows).toHaveLength(1)
+    expect(code(() => parseCsv('x\n'.repeat(MAX / 2)))).toBe('too_many_rows')
+  })
+})
+
 describe('parseDateCell(value, format)', () => {
   /**
    * Inputs:   "2030-01-05" (YYYY-MM-DD), "01/05/2030" (MM/DD/YYYY), "05/01/2030" (DD/MM/YYYY),
@@ -152,6 +172,80 @@ describe('parseAmountCell(value)', () => {
   it('refuses empty, non-numeric, sub-cent and European-format amounts', () => {
     for (const v of ['', 'abc', '1.234', '1.234,56', '12,34'])
       expect(parseAmountCell(v), v).toBeNull()
+  })
+})
+
+describe('parseRows(rows, mapping): the limits of typing a transaction in', () => {
+  const map: ColumnMap = {
+    hasHeader: false,
+    dateColumn: 0,
+    dateFormat: 'YYYY-MM-DD',
+    descriptionColumn: 1,
+    payeeColumn: 3,
+    amount: { mode: 'single', column: 2, invert: false },
+  }
+  /**
+   * Function: parseRows
+   * Inputs:   amounts of 10,000,000,000.00 (the limit) and 10,000,000,000.01 (one cent over),
+   *           and the same over the limit as a negative
+   * Expected: the first is read as 1000000000000 cents; the other two are unusable rows
+   *           "Amount is too large" with no amount kept
+   */
+  it('refuses an amount over the limit', () => {
+    const r = parseRows(
+      [
+        ['2030-01-05', 'x', '10000000000.00', ''],
+        ['2030-01-05', 'x', '10000000000.01', ''],
+        ['2030-01-05', 'x', '-10000000000.01', ''],
+      ],
+      map,
+    )
+    expect(r.map((x) => [x.amountCents, x.problem])).toEqual([
+      [1e12, null],
+      [null, 'Amount is too large'],
+      [null, 'Amount is too large'],
+    ])
+  })
+  /**
+   * Function: parseRows
+   * Inputs:   a 3,000-character description and a 150-character payee; a 200-character
+   *           description and a 120-character payee
+   * Expected: the long ones are cut to 200 and 120 characters; the ones at the limit are kept whole
+   */
+  it('cuts a description and payee to the length typing allows', () => {
+    const r = parseRows(
+      [
+        ['2030-01-05', 'd'.repeat(3000), '5.00', 'p'.repeat(150)],
+        ['2030-01-05', 'd'.repeat(200), '5.00', 'p'.repeat(120)],
+      ],
+      map,
+    )
+    expect(r.map((x) => [x.description.length, x.payee?.length])).toEqual([
+      [200, 120],
+      [200, 120],
+    ])
+  })
+  /**
+   * Function: parseRows and parseDateCell
+   * Inputs:   the years 0001, 1899, 1900, 2199 and 2200; and "0001-01-05" read on its own
+   * Expected: 0001, 1899 and 2200 are unusable rows "Date out of range"; 1900 and 2199 are read; a
+   *           four-digit year is taken as written (never turned into 2001)
+   */
+  it('refuses a date outside 1900 to 2199', () => {
+    const years = ['0001', '1899', '1900', '2199', '2200']
+    const r = parseRows(
+      years.map((y) => [`${y}-06-15`, 'x', '5.00', '']),
+      map,
+    )
+    expect(r.map((x) => x.problem)).toEqual([
+      'Date out of range',
+      'Date out of range',
+      null,
+      null,
+      'Date out of range',
+    ])
+    expect(parseDateCell('0001-01-05', 'YYYY-MM-DD')).toBe('0001-01-05')
+    expect(parseDateCell('1/5/30', 'M/D/YY')).toBe('2030-01-05')
   })
 })
 
