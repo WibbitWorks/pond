@@ -2,6 +2,7 @@
 import type { AccountView, CategoryView, FullTransactionView, TransactionView } from '@pond/shared'
 import { sumCents } from '@pond/shared'
 import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { DataTable, MoneyAmount } from '../components/common'
 import ImportDialog from '../components/imports/ImportDialog.vue'
 import TransactionDialog from '../components/ledger/TransactionDialog.vue'
@@ -11,13 +12,27 @@ import { useSpaceApi } from '../composables/useSpaceApi'
 const space = useSpaceApi()
 const { busy, error, run } = useAction()
 
-const accounts = ref<AccountView[]>([])
+const route = useRoute()
+const router = useRouter()
+/** The account named in the address, as set by the "Transactions" button on the Accounts page. */
+const linkedAccountId = () =>
+  typeof route.query.accountId === 'string' ? route.query.accountId : null
+
+/** Archived ones too: their history can still be opened from the Accounts page. */
+const allAccounts = ref<AccountView[]>([])
+const accounts = computed(() => allAccounts.value.filter((a) => !a.archived))
+/** What the filter offers: current accounts, plus an archived one while it is selected. */
+const accountChoices = computed(() =>
+  allAccounts.value
+    .filter((a) => !a.archived || a.id === filters.value.accountId)
+    .map((a) => ({ title: a.nickname || a.name, value: a.id })),
+)
 const categories = ref<CategoryView[]>([])
 const rows = ref<TransactionView[]>([])
 const total = ref(0)
 const page = ref(1)
 const perPage = 25
-const filters = ref({ accountId: null as string | null, q: '', from: '', to: '' })
+const filters = ref({ accountId: linkedAccountId(), q: '', from: '', to: '' })
 
 const importOpen = ref(false)
 const editing = ref<FullTransactionView | null>(null)
@@ -33,7 +48,7 @@ const headers = [
 const categoryName = computed(() => new Map(categories.value.map((c) => [c.id, c.name])))
 const currencyOf = (t: TransactionView) =>
   t.kind === 'full'
-    ? (accounts.value.find((a) => a.id === t.accountId)?.currency ?? space.currency.value)
+    ? (allAccounts.value.find((a) => a.id === t.accountId)?.currency ?? space.currency.value)
     : space.currency.value
 
 function categoryText(t: TransactionView): string {
@@ -49,10 +64,10 @@ const amountHere = (t: TransactionView) =>
 async function loadLookups() {
   if (!space.spaceId.value) return
   const [a, c] = await Promise.all([
-    space.get<{ accounts: AccountView[] }>('/accounts'),
+    space.get<{ accounts: AccountView[] }>('/accounts?includeArchived=true'),
     space.get<{ categories: CategoryView[] }>('/categories'),
   ])
-  accounts.value = a.accounts
+  allAccounts.value = a.accounts
   categories.value = c.categories
 }
 
@@ -80,13 +95,22 @@ onMounted(async () => {
   await loadLookups()
   await load()
 })
-watch(space.spaceId, async () => {
+watch(space.spaceId, async (_id, previous) => {
   page.value = 1
-  filters.value = { accountId: null, q: '', from: '', to: '' }
+  // No previous Space means the page is still starting up: keep the account from the address.
+  if (previous) {
+    filters.value = { accountId: null, q: '', from: '', to: '' }
+    if (route.query.accountId) await router.replace({ query: {} })
+  }
   await loadLookups()
   await load()
 })
 watch(page, load)
+// The sidebar link and back/forward change the address without remounting the page.
+watch(
+  () => route.query.accountId,
+  () => (filters.value.accountId = linkedAccountId()),
+)
 let timer: ReturnType<typeof setTimeout> | undefined
 watch(
   filters,
@@ -165,7 +189,7 @@ async function saved() {
     <v-col cols="12" md="3">
       <v-select
         v-model="filters.accountId"
-        :items="accounts.map((a) => ({ title: a.name, value: a.id }))"
+        :items="accountChoices"
         label="Account"
         clearable
         hide-details

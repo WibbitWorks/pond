@@ -58,12 +58,15 @@ export function parseCsv(
   const rows: string[][] = []
   let row: string[] = []
   let cell = ''
+  // Tracked as we go: trimming the cell at every quote mark takes quadratic time on hostile files.
+  let blank = true
   let inQuotes = false
   let sawContent = false
 
   const endCell = () => {
     row.push(cell.trim())
     cell = ''
+    blank = true
     if (row.length > MAX_COLUMNS)
       throw new CsvError('too_many_columns', `More than ${MAX_COLUMNS} columns.`)
   }
@@ -78,22 +81,27 @@ export function parseCsv(
     sawContent = false
   }
 
+  const add = (ch: string) => {
+    cell += ch
+    if (blank && /\S/.test(ch)) blank = false
+  }
+
   for (let i = 0; i < text.length; i++) {
     const ch = text[i]!
     if (inQuotes) {
       if (ch === '"') {
         if (text[i + 1] === '"') {
-          cell += '"'
+          add('"')
           i++
         } else {
           inQuotes = false
         }
       } else {
-        cell += ch
+        add(ch)
       }
       continue
     }
-    if (ch === '"' && cell.trim() === '') {
+    if (ch === '"' && blank) {
       inQuotes = true
       sawContent = true
     } else if (ch === d) {
@@ -103,7 +111,7 @@ export function parseCsv(
       if (ch === '\r' && text[i + 1] === '\n') i++
       endRow()
     } else {
-      cell += ch
+      add(ch)
       sawContent = true
     }
   }

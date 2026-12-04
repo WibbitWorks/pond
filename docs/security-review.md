@@ -193,7 +193,7 @@ Flooding or other attempts to overload Pond; Caddy and HTTPS in front of it; a r
 
 ## Dependency and licence review (2026-12-04)
 
-What the production image ships: a reproduction of its package install from the lockfile (done on the development Mac, without building the image), a build of the web app, `pnpm audit`, the licence each package declares, and the pinned base images. **No known vulnerability in anything shipped, and no licence that clashes with AGPL-3.0.** The differences are below. This is not legal advice.
+What the production image ships: a reproduction of its package install from the lockfile (done on the development Mac; the image was built later, to check the D1 fix), a build of the web app, `pnpm audit`, the licence each package declares, and the pinned base images. **No known vulnerability in anything shipped, and no licence that clashes with AGPL-3.0.** The differences are below. This is not legal advice.
 
 ### What held
 
@@ -206,7 +206,7 @@ What the production image ships: a reproduction of its package install from the 
 
 | # | Severity | What | Recommendation |
 |---|---|---|---|
-| D1 | Medium, before any image is published, fixed | **(Fixed 2026-12-04: The web build writes its licence report; the image keeps it, with `deploy/THIRD_PARTY_NOTICES.md`, under `/app/licenses/`. A test fails if a server package ships no licence file and isn't named there, or has a licence that doesn't fit AGPL-3.0. The image itself hasn't been built with this yet.)** **The image doesn't carry the licence notices it must.** The built web app has none for its 11 packages (MIT and Apache-2.0 require them), and three server packages ship no licence file (`drizzle-orm`, `@epic-web/invariant`, the `esbuild` platform program). **Tried:** a web build searched for notices | Have the web build write its licence report (built into Vite, no new dependency) and add a notices file with the Apache-2.0 text and the three server packages. Already planned (`ship-design.md`, decision 12) |
+| D1 | Medium, before any image is published, fixed | **(Fixed 2026-12-04: The web build writes its licence report; the image keeps it, with `deploy/THIRD_PARTY_NOTICES.md`, under `/app/licenses/`. A test fails if a server package ships no licence file and isn't named there, or has a licence that doesn't fit AGPL-3.0. Checked in a built image (linux/arm64): both files are there and readable, its 113 server packages show only fitting licences, the three without a licence file are the three named, and Pond starts.)** **The image doesn't carry the licence notices it must.** The built web app has none for its 11 packages (MIT and Apache-2.0 require them), and three server packages ship no licence file (`drizzle-orm`, `@epic-web/invariant`, the `esbuild` platform program). **Tried:** a web build searched for notices | Have the web build write its licence report (built into Vite, no new dependency) and add a notices file with the Apache-2.0 text and the three server packages. Already planned (`ship-design.md`, decision 12) |
 | D2 | Low | **The Node base image is behind.** It holds 26.13.1; 26.14.0 is out (not labelled a security release), and Node has announced security releases rated High for on or after 9 December 2026. Nothing tells us when a pinned version falls behind | Move the pin once the 9 December release is out, and check pins monthly or let Dependabot propose them |
 | D3 | Info, fixed | **(Fixed 2026-12-04: The workflow now has read-only access. Its actions are still named by tag.)** **The checking workflow has no `permissions:` limit** and names its actions by moving tags, so its access depends on the repository's settings | Give it read-only access |
 | D4 | Info | **Four moderate advisories in test-only packages** (`glob` and `minimatch`, under `@vue/test-utils`). Not shipped | Leave until the package updates |
@@ -218,7 +218,7 @@ Pond has no root `LICENSE` file yet (waiting on the copyright holder), and the M
 
 ### Not covered
 
-The Debian packages and Node itself inside the base image beyond the version (no image scanner was used), the image as actually built, and packages used only to develop or build.
+The Debian packages and Node itself inside the base image beyond the version (no image scanner was used), and packages used only to develop or build.
 
 ## What I would fix, in order
 
