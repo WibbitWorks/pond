@@ -10,10 +10,12 @@ import { connectionsRouter } from './routes/connections.js'
 import { healthRouter } from './routes/health.js'
 import { spacesRouter } from './routes/spaces.js'
 import { padsAdminRouter } from './routes/pads.js'
+import { updateRouter } from './routes/update.js'
 import { usersRouter } from './routes/users.js'
 import { webRouter } from './web.js'
 
-export const VERSION = '0.0.0'
+/** Kept equal to every package.json by version.test.ts, and to the release tag by the release workflow. */
+export const VERSION = '0.9.0'
 
 export type { AppContext }
 
@@ -72,6 +74,7 @@ export function createApp(ctx: AppContext): Express {
   app.use('/api/audit-log', auditRouter(ctx))
   app.use('/api/connections', connectionsRouter(ctx))
   app.use('/api/lilypads', padsAdminRouter(ctx))
+  app.use('/api/update', updateRouter(ctx))
 
   app.use('/api', (_req, res) => {
     res.status(404).json({ error: 'not_found' })

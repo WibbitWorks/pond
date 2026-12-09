@@ -18,6 +18,7 @@ import { createCrypto } from '../crypto/index.js'
 import { createEventBus, type EventBus } from '../events.js'
 import { PadHost } from '../lilypads/host.js'
 import { createLogger } from '../logger.js'
+import { UpdateChecker } from '../updates/checker.js'
 import type { PadModule } from '@pond/sdk'
 import { createFakeBackupDb } from './fakeBackupDb.js'
 import { createFakeFileStore } from './fakeFiles.js'
@@ -127,6 +128,8 @@ export function makeEnv(
     padHost,
     simplefin,
     timeZone: 'UTC',
+    // Never asks GitHub in tests.
+    updates: new UpdateChecker({ current: '1.0.0', enabled: false, fetchLatest: async () => null }),
     spaceRoutes: [],
   }
   return {

@@ -55,6 +55,11 @@ COPY lilypads/business/src lilypads/business/src
 RUN find . -name '*.test.ts' -delete && rm -rf apps/server/src/testing && chmod -R a+rX .
 
 FROM ${NODE_IMAGE}
+# Links the published image to this repository, which also lets the workflow's token manage it.
+LABEL org.opencontainers.image.source="https://github.com/WibbitWorks/pond" \
+  org.opencontainers.image.title="Pond" \
+  org.opencontainers.image.description="Self-hosted personal and business finance, by WibbitWorks" \
+  org.opencontainers.image.licenses="AGPL-3.0-only"
 WORKDIR /app
 # Everything here belongs to root, so the user Pond runs as can't change it.
 COPY --from=deps /app ./

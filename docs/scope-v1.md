@@ -57,7 +57,7 @@ Each milestone ends with working, tested software.
 | M8a | Backups | Backup format, schedule, download and folder, retention, safety copies, full-overwrite restore (also on a new install), password reset command |
 | M8b | Backup remotes | Built (rclone destinations), then **removed in M9a** as too complicated to set up (`simple-setup-design.md`) |
 | M9a | Installable | Production image that serves the web app, runs as a normal user and builds on the Pi; compose with Caddy HTTPS; audit log screen; licence files; install docs. See `ship-design.md` |
-| M9b | Releases | Tested and signed arm64 + amd64 images, versions, update-available notice. Version 1.0.0 only after the checks on a real Pi |
+| M9b | Releases | Built 2026-12-09: release workflow, signed arm64 + amd64 images, versions, update-available notice. **Version 1.0.0 only after the checks on a real Pi** |
 
 ## Open items to settle during the build
 

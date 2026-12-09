@@ -214,7 +214,7 @@ What the production image ships: a reproduction of its package install from the 
 
 ### Already known
 
-Pond has no root `LICENSE` file yet (waiting on the copyright holder), and the MIT SDK takes types from `@pond/shared`, which is part of the AGPL core (`lilypad-contract.md`: decide before publishing the SDK).
+The root `LICENSE` (AGPL-3.0) was added 2026-12-09. The MIT SDK takes types from `@pond/shared`, which is part of the AGPL core (`lilypad-contract.md`: decide before publishing the SDK).
 
 ### Not covered
 

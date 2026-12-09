@@ -100,8 +100,10 @@ Disconnect (`exit`) and connect again so the change takes effect.
 ## 3. Download Pond
 
 ```bash
-git clone https://github.com/WibbitWorks/pond.git ~/pond && cd ~/pond/deploy
+git clone https://github.com/WibbitWorks/pond.git ~/pond && cd ~/pond && git checkout "$(git tag --list '[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | grep -v -- - | head -1)" && cd deploy
 ```
+
+This downloads the setup files and switches to the newest release, so they match the Pond you install. (Test releases are named `0.9.x`. Until `1.0.0` exists, that is what you get.)
 
 Check that the ports Pond uses are free:
 
@@ -198,10 +200,10 @@ Leave the other settings as they are. Save with Ctrl+O and Enter, then leave wit
 ## 6. Start Pond
 
 ```bash
-docker compose config -q && docker compose up -d --build
+docker compose config -q && docker compose up -d
 ```
 
-The first time, this downloads and builds Pond, which takes several minutes. Wait a minute more, then check:
+The first time, this downloads Pond and Caddy, which takes a few minutes. Wait a minute more, then check:
 
 ```bash
 docker compose ps
@@ -310,20 +312,39 @@ Pond warns administrators if scheduled backups fail or fall behind. **Practise g
 
 Updating pauses Pond briefly.
 
+Administrators see "Pond 1.2.0 is available" at the top of Pond. Pond never updates itself.
+
 1. In Pond, make a backup (**Back up to the folder** or **Download a backup**). **Going back to an older version isn't supported** once the database has changed.
-2. On the Pi:
+2. On the Pi, get the new setup files. Replace `1.2.0` with the version in the notice, or in [the releases list](https://github.com/WibbitWorks/pond/releases):
 
 ```bash
-cd ~/pond && git status --short && git pull --ff-only
+cd ~/pond && git status --short && git fetch --tags --force && git checkout 1.2.0
 ```
 
-If this lists changed files or the download fails, stop and find out why before continuing. Your `.env` doesn't show up; it's yours and is left alone.
+If `git status` lists changed files or the download fails, stop and find out why before continuing. Your `.env` doesn't show up; it's yours and is left alone.
+
+3. **Check the image's signature** (recommended). **The update command doesn't check it for you.** It needs [cosign](https://docs.sigstore.dev/cosign/system_config/installation/). It proves the image was built by Pond's release workflow on GitHub:
 
 ```bash
-cd ~/pond/deploy && docker compose up -d --build
+cosign verify \
+  --certificate-identity-regexp '^https://github\.com/WibbitWorks/pond/\.github/workflows/release\.yml@refs/tags/' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  ghcr.io/wibbitworks/pond:1.2.0
 ```
 
-3. After a minute, check that `docker compose ps` shows `pond` as **healthy**, and sign in.
+It must finish without an error. If it fails, don't update, and tell the project.
+
+4. Download the new image and restart Pond:
+
+```bash
+cd ~/pond/deploy && docker compose pull && docker compose up -d
+```
+
+5. After a minute, check that `docker compose ps` shows `pond` as **healthy**, and sign in.
+
+`.env` has `POND_VERSION=1`, which follows the newest 1.x release: `docker compose pull` never moves you to a new major version by itself. While Pond is in testing, set `POND_VERSION` to the exact test version, such as `0.9.0`. To turn off the daily "is there a newer release" check, set `POND_UPDATE_CHECK=false` in `.env`. That check sends only the name "Pond", but **GitHub sees your home's IP address.**
+
+**To build Pond from the source on the Pi instead** (for example to try an unreleased change), add `:compose.build.yml` to the `COMPOSE_FILE` line in `.env`, then use `docker compose up -d --build`.
 
 You don't run anything extra for database changes: Pond makes them as it starts, after saving a safety copy. Safety copies stay on the Pi's system drive and **aren't a replacement for your backups.**
 

@@ -13,7 +13,7 @@ Run everything with `pnpm test`. CI runs it, plus the format check, lint, typech
 | **Repository and migration** (the *only* tests that touch SQLite) | That our queries do what the fakes pretend, and that every released schema version upgrades without losing data (`CLAUDE.md` rule 9) | Real in-memory SQLite, kept small; see below |
 | **Component** | Shared UI components in `apps/web/src/components/common` | Vitest + Vue Test Utils. Pages that only compose them need fewer tests. |
 | **End-to-end smoke** | Critical flows in a real browser | **Not in v1** (`ship-design.md`, decision 11): Playwright would be a large new dependency. Screens are checked by hand in a browser, and the release gate will test the image that ships. |
-| **Release gate** (M9b, not built) | The shipped image actually works | Before publishing, for arm64 and amd64: start the image, load the page and `/api/health`, migrate a database from each earlier schema version, back up, restore and restart. Details in `ship-design.md`. |
+| **Release gate** (M9b, built: `deploy/release-gate.mjs`) | The shipped image actually works | Before publishing, for arm64 and amd64: start the image, load the page and `/api/health`, migrate a database from each earlier schema version, back up, restore and restart. Also checks the user isn't root. The workflow runs it on a matching machine for each architecture and publishes nothing unless both pass. Details in `ship-design.md`. |
 
 ## Mock data, not the database
 
