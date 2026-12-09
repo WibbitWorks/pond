@@ -22,6 +22,7 @@ import { createLogger } from './logger.js'
 import { createHttpSimpleFinClient } from './simplefin/client.js'
 import { clampIntervalHours, startSyncScheduler } from './sync/scheduler.js'
 import { syncAll } from './sync/service.js'
+import { createGithubFetchLatest, UpdateChecker } from './updates/checker.js'
 import { createSqliteBackupDb } from './repos/backupDb.js'
 import { createDrizzleRepos } from './repos/drizzle.js'
 
@@ -116,6 +117,12 @@ const restores = new RestoreService({
     ),
 })
 
+const updates = new UpdateChecker({
+  current: VERSION,
+  enabled: config.updateCheck,
+  fetchLatest: createGithubFetchLatest(),
+})
+
 const blocked = new BlockedAttempts()
 const saveBlocked = (tallies: ReturnType<BlockedAttempts['takeAll']>) =>
   recordBlockedAttempts(repos.audit, tallies, new Date(), newId)
@@ -142,6 +149,7 @@ const app = createApp({
   spaceRoutes: [],
   webDir: config.webDir,
   hsts: config.hsts,
+  updates,
 })
 const server = app.listen(config.port, config.host, () => {
   log.info({ port: config.port, dataDir: config.dataDir }, 'Pond server listening')
@@ -191,6 +199,13 @@ const padJobs = startSyncScheduler({
     ),
 })
 
+// Once a day. A failed check is silent (a home server is often offline).
+const updateCheck = startSyncScheduler({
+  run: () => updates.check(),
+  intervalMs: 24 * 3_600_000,
+  firstDelayMs: 2 * 60_000,
+})
+
 // A large backup uploaded over Wi-Fi can take longer than Node's 5-minute default, so Node's
 // whole-server limit is off. Every other request gets a deadline of its own (bodyDeadline).
 server.requestTimeout = 0
@@ -222,6 +237,7 @@ blockedWrites.unref()
 function shutdown(signal: string) {
   padJobs.stop()
   backupSchedule.stop()
+  updateCheck.stop()
   log.info({ signal }, 'shutting down')
   scheduler.stop()
   server.close(() => {

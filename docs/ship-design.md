@@ -1,6 +1,6 @@
 # Ship (M9): design
 
-**Status: approved 2026-11-26. M9a is built except the licence files** (see "Built so far"). The amendment at the end (ports, no runner, HTTPS, certificates and the development setup) is approved too. Where it differs from the text above it, the amendment wins.
+**Status: approved 2026-11-26. M9a is built (the root `LICENSE`, the unmodified AGPL-3.0 text, was added 2026-12-09). M9b is built (2026-12-09) but has never run: no tag has been pushed** (see "Built so far"). The amendment at the end (ports, no runner, HTTPS, certificates and the development setup) is approved too. Where it differs from the text above it, the amendment wins.
 
 The goal: someone with a Raspberry Pi can install Pond by following one page, use it over `https` at home, and update it with one command without losing data.
 
@@ -30,7 +30,17 @@ As built:
 
 - Outdated text in the README and the spec docs was corrected (2026-11-28).
 
-Third-party notices are in the image (2026-12-04): `/app/licenses/`. Still to build in M9a: the root `LICENSE`.
+Third-party notices are in the image (2026-12-04): `/app/licenses/`. The root `LICENSE` (AGPL-3.0) was added 2026-12-09.
+
+## M9b as built (2026-12-09)
+
+- **Version `0.9.0`** in the root, server, web and shared `package.json` files and `VERSION` in `app.ts`. A test keeps them equal, and the release workflow refuses a tag that differs. The SDK keeps its own number.
+- **Release workflow** (`.github/workflows/release.yml`): verify the tag (plain `major.minor.patch`, equal to `package.json`, on `main`), run the usual checks, build and gate each architecture on a matching GitHub machine, then publish, sign and create the release page. The tested image is saved from the build job and pushed from the publish job, so what is published is what the gate tried. Every action is pinned to an exact commit. Only an exact tag (`0.9.0`) is moved for `0.x`; from `1.0.0` the major tag (`1`) moves too. `0.x` release pages are marked as test releases.
+- **Release gate** (`deploy/release-gate.mjs`): user isn't root; a database from every earlier schema version upgrades and keeps its data (run inside the image, `db/releaseCheck.ts`); the container starts as compose runs it; `/api/health` and the page answer; an account is made, a backup downloaded, something changed, the backup restored with the automatic restart, and the change is gone with the account still signing in. Tried on a Mac (arm64) against a locally built image: passed. **Never run on GitHub's machines, amd64 or a Pi.**
+- **Update notice:** `GET /api/update` (admins only) and a banner in the web shell. Once a day in production Pond asks GitHub's latest-release address, reads only a plain version number and builds the notes link itself. Off with `POND_UPDATE_CHECK=false`. Unit-tested with a fake fetch; never run against GitHub.
+- **Compose** pulls `ghcr.io/wibbitworks/pond:${POND_VERSION:-1}`; `compose.build.yml` builds from source instead.
+- **Owner name (decision 6): `ghcr.io/wibbitworks/pond`, confirmed by the owner 2026-12-09.** It is built into the compose file, the workflow and the update check. GitHub makes a first-published package private: it must be made public in the package's settings after the first release.
+- **Not done:** the real-Pi checklist below; trying the workflow with a `0.9.0` tag.
 
 ## Where things stood before M9a
 
@@ -41,7 +51,7 @@ Third-party notices are in the image (2026-12-04): `/app/licenses/`. Still to bu
 | **Pond can't run outside development** | There is only `Dockerfile.dev`. The server doesn't serve the built web app, and there is no Caddy or production compose file |
 | **No licence file for Pond** | The README says AGPL-3.0, but only the SDK and template have a `LICENSE`. The repository is public, and GitHub shows no licence |
 | **No versions or releases** | The version is `0.0.0` everywhere, and there are no tags |
-| **No update notice** | In v1's scope; not built |
+| **No update notice** | In v1's scope; built in M9b |
 | **No audit log screen** | `security.md` says admins can view the log in Settings. Only the server route exists |
 | **No signed images** | `security.md` promises them |
 | **The image runs as root** | The development image sets no user |
@@ -123,7 +133,7 @@ The design first recommended Node 24 without saying that Node 26 had already bec
 - **Release gate:** for each architecture, start the built image; load the web page and `/api/health`; open a database from each earlier schema version and migrate it; make a backup, restore it and restart; check that the user isn't root. **Nothing is published unless both pass.**
 - Images go to GitHub's registry and are signed with cosign using the workflow's identity, so there is no signing key to store or lose. The signature is recorded in a public log, which is fine for a public project.
 - Actions used by the release workflow are pinned to exact commits.
-- **The owner name** is built into every install. Changing it later means every user edits their setup, so confirm it before the first release. The repository now belongs to the WibbitWorks organization; whether images are published under it is still to be confirmed (decision 6).
+- **The owner name** is built into every install. Changing it later means every user edits their setup, so confirm it before the first release. The repository now belongs to the WibbitWorks organization; images are published under it (decision 6, confirmed 2026-12-09).
 
 ### Versions and updating
 
@@ -211,7 +221,7 @@ One-click updates and automatic rollback, a ready-made Pi image with disk encryp
 ## What I need from you
 
 - ~~A Pi to test on.~~ There is one (see the amendment); it has 8 GB, so a 4 GB Pi is still untested.
-- For decision 6, the owner name (still open). It isn't needed until M9b.
+- ~~For decision 6, the owner name.~~ Confirmed 2026-12-09: `ghcr.io/wibbitworks/pond`.
 
 ## Docs to change when built
 

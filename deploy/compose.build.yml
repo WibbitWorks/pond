@@ -1,0 +1,9 @@
+# Builds Pond from this repository's source instead of pulling the published image.
+# .env turns it on with COMPOSE_FILE; see .env.example.
+services:
+  pond:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    image: pond:local
+    pull_policy: never

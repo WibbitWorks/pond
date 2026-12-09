@@ -103,4 +103,6 @@ Pond makes server-side requests to a URL an admin pastes (the SimpleFIN claim UR
 
 Today Pond is updated by building from source (`install.md`). **Pond takes a safety copy by itself before running new migrations.** Safety copies are not backups.
 
-**Planned for releases (M9b), not built:** images published to GitHub's registry and signed with cosign, with the check explained in the update steps.
+**Releases (M9b):** a version tag starts a workflow that builds each architecture on its own kind of machine, runs the release gate on both, publishes to GitHub's registry and signs the image with cosign, using the workflow's identity (no signing key exists). The workflow refuses a tag that isn't `major.minor.patch`, doesn't match `package.json`, or isn't on `main`, and its actions are pinned to exact commits. The update page shows how to check the signature; **the update command doesn't check it automatically.**
+
+**Update check:** once a day (production only, off with `POND_UPDATE_CHECK=false`) Pond asks GitHub for the latest release. The request carries only the name "Pond", but **GitHub sees the home's IP address.** Only the version number is read from the answer, and it must be a plain `major.minor.patch`; the release-notes link is built by Pond. A failed check is silent. Only administrators can read the result (`GET /api/update`). Pond never updates itself.

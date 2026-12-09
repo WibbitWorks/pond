@@ -9,6 +9,7 @@ import type { PadHost } from './lilypads/host.js'
 import type { RestoreService } from './backup/restore.js'
 import type { BackupService } from './backup/service.js'
 import type { SimpleFinClient } from './simplefin/types.js'
+import type { UpdateStatus } from '@pond/shared'
 
 export interface AppContext {
   /** All data access. Real (Drizzle) in production, in-memory fakes in tests. */
@@ -39,6 +40,8 @@ export interface AppContext {
   restores: RestoreService
   /** Stops Pond so a confirmed restore is applied at the next start. */
   restart: () => void
+  /** Whether a newer release is out (the daily check lives in index.ts). */
+  updates: { status(): UpdateStatus }
   /** The built web app to serve, in production. In development Vite serves it instead. */
   webDir?: string | null
   /** Filled in as Space-scoped routes are declared; used by the permission tests. */

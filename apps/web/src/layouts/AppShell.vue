@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useTheme } from 'vuetify'
 import BackupWarningBanner from '../components/backups/BackupWarningBanner.vue'
 import ReauthDialog from '../components/common/ReauthDialog.vue'
+import UpdateNotice from '../components/common/UpdateNotice.vue'
 import FirstSpacePrompt from '../components/spaces/FirstSpacePrompt.vue'
 import { useSpaceSwitches } from '../composables/spaceSwitches'
 import { coreNav } from '../router'
@@ -122,6 +123,7 @@ const toggleTheme = () => theme.change(isDark() ? 'light' : 'dark')
 
   <v-main>
     <v-container fluid class="pa-6">
+      <UpdateNotice v-if="auth.user?.isAdmin" />
       <BackupWarningBanner v-if="auth.user?.isAdmin" />
       <FirstSpacePrompt v-if="needsSpace" />
       <router-view v-else :key="`${spaces.spaces.length ? 'ready' : 'empty'}-${spaceSwitches}`" />

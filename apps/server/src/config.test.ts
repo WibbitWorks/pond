@@ -45,3 +45,18 @@ describe('loadConfig(env): HSTS and time zone', () => {
     expect(() => loadConfig({ POND_TIMEZONE: '' })).toThrow(/time zone/)
   })
 })
+
+describe('loadConfig(env): update check', () => {
+  /**
+   * Inputs:   production with no setting, with "false", and development and test with no setting
+   * Expected: on only in production and not switched off, so development and tests never call GitHub
+   */
+  it('asks GitHub only in production, unless turned off', () => {
+    expect(loadConfig({ NODE_ENV: 'production' }).updateCheck).toBe(true)
+    expect(loadConfig({ NODE_ENV: 'production', POND_UPDATE_CHECK: 'false' }).updateCheck).toBe(
+      false,
+    )
+    expect(loadConfig({}).updateCheck).toBe(false)
+    expect(loadConfig({ NODE_ENV: 'test' }).updateCheck).toBe(false)
+  })
+})

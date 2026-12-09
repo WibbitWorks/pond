@@ -26,6 +26,8 @@ const envSchema = z.object({
   POND_SYNC_INTERVAL_HOURS: z.coerce.number().optional(),
   /** The built web app to serve. The production image sets it; development uses Vite instead. */
   POND_WEB_DIR: z.string().optional(),
+  /** Once a day, ask GitHub for the latest release. On unless set to false; never in development or tests. */
+  POND_UPDATE_CHECK: z.enum(['true', 'false']).optional(),
   /** Offer the template LilyPad (development only). */
   POND_DEV_PADS: z.enum(['true', 'false']).optional(),
   /** The one folder backups may be written to (a NAS share or USB drive mounted by Docker). */
@@ -51,6 +53,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
     // In production nothing can turn this off.
     cookieSecure: e.NODE_ENV === 'production' || e.POND_COOKIE_SECURE === 'true',
     hsts: e.POND_HSTS === 'true',
+    updateCheck: e.NODE_ENV === 'production' && e.POND_UPDATE_CHECK !== 'false',
     webDir: e.POND_WEB_DIR ? path.resolve(e.POND_WEB_DIR) : null,
     dataDir,
     dbPath: path.join(dataDir, 'pond.db'),
