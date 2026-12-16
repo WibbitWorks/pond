@@ -1,12 +1,13 @@
 /**
  * Opening the database at start-up: finish any restore that is waiting, take a safety copy before
- * migrating existing data, and put the old data back if the restored database won't open.
+ * migrating existing data, and put the old data back if what was restored won't open or is empty.
  */
 import fs from 'node:fs/promises'
 import { compactIfAsked, openDb, runMigrations, schemaVersion, type DbHandle } from '../db/index.js'
 import { createSqliteBackupDb } from '../repos/backupDb.js'
 import type { Repos } from '../repos/types.js'
 import { recordAudit } from '../audit.js'
+import { KEY_BYTES } from '../crypto/index.js'
 import type { BackupPaths } from './paths.js'
 import { createSafetyCopies } from './safety.js'
 import { resetStatusAfterRestore } from './settings.js'
@@ -35,6 +36,8 @@ export async function bootDatabase(
     const db = openDb(paths.dbPath)
     try {
       const version = schemaVersion(db)
+      // Before anything is changed or thrown away: is what was restored actually there?
+      if (restore.kind === 'swapped') await assertRestored(paths, version)
       const safetyCopyTaken =
         version > 0 && version < createSqliteBackupDb(db).latestSchemaVersion()
       if (safetyCopyTaken)
@@ -61,6 +64,13 @@ export async function bootDatabase(
     restore = rollbackRestore(paths)
     return open()
   }
+}
+
+/** Throws if the restored database is blank or the restored key is not a whole key. */
+async function assertRestored(paths: BackupPaths, version: number): Promise<void> {
+  if (version < 1) throw new Error('The restored database is empty.')
+  const key = await fs.stat(paths.keyPath)
+  if (key.size !== KEY_BYTES) throw new Error('The restored key is damaged.')
 }
 
 /** Once the repositories exist: sign everyone out, record what happened and tidy up. */

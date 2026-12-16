@@ -51,7 +51,7 @@ Tidying old copies deletes only files with this install's own backup names, and 
    - **LilyPad this Pond doesn't ship:** warn; its data is restored and waits.
 4. The screen shows what's inside. The admin confirms (password re-check) that **everything currently in Pond will be replaced**.
 5. Pond takes a safety copy, marks the restore ready and stops itself.
-6. At the next start, before opening the database, it swaps the staged data in. A journal records each step, so a power cut finishes or undoes the swap. If the restored database won't open, the old data is put back.
+6. At the next start, before opening the database, it swaps the staged data in. A journal records each step, so a power cut finishes or undoes the swap. The unpacked files and the safety copy are flushed to disk before they are relied on, because a rename saves a file's name, not its contents. If the restored database won't open or is empty, or the restored key isn't a whole key, the old data is put back.
 7. Everyone is signed out, and the restore is written to the restored audit log.
 
 

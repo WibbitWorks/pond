@@ -9,6 +9,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { z } from 'zod'
+import { syncDir } from '../durable.js'
 import type { BackupPaths } from './paths.js'
 
 /** In swap order. The database's side files must go with the old database, never the new one. */
@@ -29,15 +30,6 @@ export type RestoreInfo = Pick<Journal, 'backupCreatedAt' | 'requestedBy'>
 export const journalPath = (p: BackupPaths) => path.join(p.restoreDir, 'journal.json')
 export const stagingDir = (p: BackupPaths, id: string) => path.join(p.restoreDir, 'staging', id)
 const oldDir = (p: BackupPaths) => path.join(p.restoreDir, 'old')
-
-const syncDir = (dir: string): void => {
-  const fd = fs.openSync(dir, 'r')
-  try {
-    fs.fsyncSync(fd)
-  } finally {
-    fs.closeSync(fd)
-  }
-}
 
 export function writeJournal(p: BackupPaths, journal: Journal): void {
   fs.mkdirSync(p.restoreDir, { recursive: true, mode: 0o700 })

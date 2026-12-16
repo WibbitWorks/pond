@@ -1,6 +1,7 @@
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
+import { syncDir } from '../durable.js'
 
 /**
  * Field encryption for secrets at rest (security.md): AES-256-GCM, random 96-bit nonce per
@@ -8,7 +9,7 @@ import path from 'node:path'
  * rotation later. Passphrase-wrapped master key is a later feature (docs/future.md).
  */
 const VERSION = 'v1'
-const KEY_BYTES = 32
+export const KEY_BYTES = 32
 const NONCE_BYTES = 12
 const TAG_BYTES = 16
 /** First byte of an encrypted file, so the format can change later. */
@@ -42,7 +43,10 @@ export function loadOrCreateMasterKey(keyPath: string): Buffer {
   fs.mkdirSync(path.dirname(keyPath), { recursive: true, mode: 0o700 })
   const key = randomBytes(KEY_BYTES)
   // 'wx' refuses to overwrite: never silently replace a key that guards existing data.
-  fs.writeFileSync(keyPath, key, { mode: 0o600, flag: 'wx' })
+  // Flushed: a key lost to a power cut would leave everything it encrypted unreadable.
+  fs.writeFileSync(keyPath, key, { mode: 0o600, flag: 'wx', flush: true })
+  syncDir(path.dirname(keyPath))
+  syncDir(path.dirname(path.dirname(keyPath)))
   return key
 }
 
