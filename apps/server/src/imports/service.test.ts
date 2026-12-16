@@ -1,5 +1,5 @@
 import type { ColumnMap } from '@pond/shared'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { LedgerError, createTransaction } from '../ledger/service'
 import { createRule } from '../rules/service'
 import { IDS, makeLedgerWorld, type LedgerWorld } from '../testing/ledgerWorld'
@@ -110,9 +110,9 @@ describe('commitImport(deps, actor, spaceId, input)', () => {
    *           each with one default split in HOME; the batch records the filename and count; the audit
    *           log notes the import
    */
-  it('creates the transactions, a batch, and one default split each', () => {
+  it('creates the transactions, a batch, and one default split each', async () => {
     const w = makeLedgerWorld()
-    const r = commit(w)
+    const r = await commit(w)
     expect(r).toMatchObject({ imported: 3, skipped: 0, duplicatesSkipped: 0, invalid: 0 })
     const txns = w.repos.transactions.listForAccountSince(IDS.CHECKING, '2030-01-01')
     expect(
@@ -140,11 +140,11 @@ describe('commitImport(deps, actor, spaceId, input)', () => {
    * Expected: the second import finds all three as duplicates and refuses with "nothing_to_import"; with
    *           includeDuplicateRows for row 2 it imports just that row
    */
-  it('does not silently re-import duplicates, but lets the user include chosen ones', () => {
+  it('does not silently re-import duplicates, but lets the user include chosen ones', async () => {
     const w = makeLedgerWorld()
-    commit(w)
-    expect(code(() => commit(w))).toBe('nothing_to_import')
-    const r = commit(w, { includeDuplicateRows: [2] })
+    await commit(w)
+    await expect(commit(w)).rejects.toMatchObject({ code: 'nothing_to_import' })
+    const r = await commit(w, { includeDuplicateRows: [2] })
     expect(r).toMatchObject({ imported: 1, duplicatesSkipped: 2 })
     expect(w.repos.transactions.countForAccount(IDS.CHECKING)).toBe(4)
   })
@@ -152,9 +152,9 @@ describe('commitImport(deps, actor, spaceId, input)', () => {
    * Inputs:   skip row 1 (unchecked in the review) and include a file with one invalid row
    * Expected: row 1 and the invalid row are not imported; counts report skipped and invalid
    */
-  it('leaves out rows the user unchecked and rows that cannot be read', () => {
+  it('leaves out rows the user unchecked and rows that cannot be read', async () => {
     const w = makeLedgerWorld()
-    const r = commit(w, { csv: `${CSV}\n2030-01-08,,5.00`, skipRows: [1] })
+    const r = await commit(w, { csv: `${CSV}\n2030-01-08,,5.00`, skipRows: [1] })
     expect(r).toMatchObject({ imported: 2, skipped: 1, invalid: 1 })
     expect(
       w.repos.transactions
@@ -167,7 +167,7 @@ describe('commitImport(deps, actor, spaceId, input)', () => {
    * Inputs:   a rule "contains market -> Groceries" and the file importing a "CORNER MARKET" row
    * Expected: that imported transaction is categorized by the rule (rulesApplied = 1); the others are not
    */
-  it("runs the Space's rules on imported transactions", () => {
+  it("runs the Space's rules on imported transactions", async () => {
     const w = makeLedgerWorld()
     const groceries = w.category('HOME', 'Groceries')
     createRule(w.deps, w.actors.ann, IDS.HOME, {
@@ -177,7 +177,7 @@ describe('commitImport(deps, actor, spaceId, input)', () => {
       conditions: [{ type: 'text', field: 'description', op: 'contains', value: 'market' }],
       actions: [{ type: 'set_category', categoryId: groceries }],
     })
-    const r = commit(w)
+    const r = await commit(w)
     expect(r.rulesApplied).toBe(1)
     const market = w.repos.transactions
       .listForAccountSince(IDS.CHECKING, '2030-01-01')
@@ -188,7 +188,7 @@ describe('commitImport(deps, actor, spaceId, input)', () => {
    * Inputs:   an import into a bank-fed account (history SimpleFIN doesn't have)
    * Expected: allowed; unlike hand-typed transactions, CSV import is meant for exactly this
    */
-  it('can add history to a bank-fed account', () => {
+  it('can add history to a bank-fed account', async () => {
     const w = makeLedgerWorld()
     w.repos.accounts.update(IDS.CHECKING, {})
     w.repos.accounts.create({
@@ -199,13 +199,13 @@ describe('commitImport(deps, actor, spaceId, input)', () => {
       primarySpaceId: IDS.HOME,
       isManual: false,
     })
-    expect(commit(w, { accountId: 'bank-acct' }).imported).toBe(3)
+    expect((await commit(w, { accountId: 'bank-acct' })).imported).toBe(3)
   })
   /**
    * Inputs:   debit/credit columns, a European-looking amount row, and a two-digit-year date format
    * Expected: split columns net correctly; the unreadable amount is invalid; M/D/YY dates are read
    */
-  it('imports with split debit/credit columns and short dates', () => {
+  it('imports with split debit/credit columns and short dates', async () => {
     const w = makeLedgerWorld()
     const mapping: ColumnMap = {
       hasHeader: true,
@@ -220,7 +220,7 @@ describe('commitImport(deps, actor, spaceId, input)', () => {
       '1/6/30,PAY,,100.00',
       '1/7/30,ODD,"1.234,56",',
     ].join('\n')
-    const r = commit(w, { csv, mapping })
+    const r = await commit(w, { csv, mapping })
     expect(r).toMatchObject({ imported: 2, invalid: 1 })
     expect(
       w.repos.transactions
@@ -236,12 +236,64 @@ describe('listImportBatches(deps, spaceId)', () => {
    * Inputs:   one import into HOME's CHECKING, listed for HOME and for BIZ
    * Expected: HOME lists it (filename and row count); BIZ lists nothing
    */
-  it("lists a Space's own imports only", () => {
+  it("lists a Space's own imports only", async () => {
     const w = makeLedgerWorld()
-    commit(w)
+    await commit(w)
     expect(listImportBatches(w.deps, IDS.HOME)).toMatchObject([
       { filename: 'jan.csv', rowCount: 3, accountId: IDS.CHECKING },
     ])
     expect(listImportBatches(w.deps, IDS.BIZ)).toEqual([])
+  })
+})
+
+describe('commitImport(deps, actor, spaceId, input) with a large file', () => {
+  const big = (n: number) =>
+    [
+      'Date,Description,Amount',
+      ...Array.from({ length: n }, (_, i) => `2030-01-05,CORNER MARKET ${i},-1.00`),
+    ].join('\n')
+
+  /**
+   * Inputs:   450 rows, and a timer callback queued just before the import starts
+   * Expected: the callback runs before the import finishes, with the rows already saved, so other
+   *           requests are answered during a large import; an event is still sent for every row,
+   *           and with no rules nothing is looked up row by row
+   */
+  it('saves first, then lets other work run between batches', async () => {
+    const w = makeLedgerWorld()
+    const events: string[] = []
+    w.deps.events = {
+      emit: (e) => void events.push('transactionId' in e ? e.transactionId : ''),
+    } as typeof w.deps.events
+    const lookups = vi.spyOn(w.repos.transactions, 'findById')
+    let done = false
+    let seen: { done: boolean; rows: number } | undefined
+    setImmediate(() => {
+      seen = { done, rows: w.repos.transactions.countForAccount(IDS.CHECKING) }
+    })
+
+    await commit(w, { csv: big(450) })
+    done = true
+
+    expect(seen).toEqual({ done: false, rows: 450 })
+    expect(new Set(events).size).toBe(450)
+    expect(lookups).not.toHaveBeenCalled()
+  })
+
+  /**
+   * Inputs:   450 rows and a rule that matches all of them
+   * Expected: the rule is applied to every row, across all the batches
+   */
+  it('applies rules to every batch', async () => {
+    const w = makeLedgerWorld()
+    createRule(w.deps, w.actors.ann, IDS.HOME, {
+      name: 'Market',
+      priority: 1,
+      enabled: true,
+      conditions: [{ type: 'text', field: 'description', op: 'contains', value: 'market' }],
+      actions: [{ type: 'set_category', categoryId: w.category('HOME', 'Groceries') }],
+    })
+
+    expect((await commit(w, { csv: big(450) })).rulesApplied).toBe(450)
   })
 })

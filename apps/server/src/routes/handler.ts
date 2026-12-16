@@ -9,10 +9,10 @@ import { DuplicateError, MissingParentError } from '../repos/types.js'
  * goes to the error handler (which returns a plain 500 with no details).
  */
 export const domainHandler =
-  (fn: (req: Request, res: Response) => void): RequestHandler =>
-  (req, res, next) => {
+  (fn: (req: Request, res: Response) => void | Promise<void>): RequestHandler =>
+  async (req, res, next) => {
     try {
-      fn(req, res)
+      await fn(req, res)
     } catch (e) {
       if (e instanceof LedgerError) return sendError(res, e.status, e.code, e.extra)
       if (e instanceof MissingParentError) return sendError(res, 400, 'unknown_reference')

@@ -21,6 +21,9 @@ import { parseRows, suggestMapping, type ParsedRow } from './mapping.js'
  */
 
 const DAY = 86_400_000
+/** Rows handled between pauses, so Pond keeps answering during a large import. */
+const BATCH = 100
+const pause = () => new Promise<void>((resolve) => setImmediate(resolve))
 
 function accountInSpace(d: Deps, spaceId: string, accountId: string): AccountRecord {
   const a = d.repos.accounts.findById(accountId)
@@ -118,8 +121,11 @@ export function previewImport(
   }
 }
 
-/** Step 2: create the reviewed rows as transactions, then run the Space's rules on them. */
-export function commitImport(
+/**
+ * Step 2: create the reviewed rows as transactions, then run the Space's rules on them. The rows
+ * are saved in one go (all or none); what follows is done in batches, letting other requests in.
+ */
+export async function commitImport(
   d: Deps,
   actor: Actor,
   spaceId: string,
@@ -131,7 +137,7 @@ export function commitImport(
     skipRows: number[]
     includeDuplicateRows: number[]
   },
-): ImportResult {
+): Promise<ImportResult> {
   const account = accountInSpace(d, spaceId, input.accountId)
   const { delimiter, rows: raw } = readCsv(input.csv, input.mapping.delimiter)
   const { rows, valid } = analyse(d, account, raw, {
@@ -147,7 +153,22 @@ export function commitImport(
   if (chosen.length === 0) throw new LedgerError(400, 'nothing_to_import')
 
   const batchId = d.newId()
-  const created: string[] = []
+  const items = chosen.map((r) => {
+    const id = d.newId()
+    return {
+      txn: {
+        id,
+        accountId: account.id,
+        source: 'csv' as const,
+        date: r.date!,
+        amountCents: r.amountCents!,
+        descriptionRaw: r.description,
+        payee: r.payee,
+        importBatchId: batchId,
+      },
+      splits: [{ id: d.newId(), spaceId, amountCents: r.amountCents! }],
+    }
+  })
   d.repos.transaction(() => {
     d.repos.importBatches.create({
       id: batchId,
@@ -159,31 +180,9 @@ export function commitImport(
       rowCount: chosen.length,
       createdBy: actor.id,
     })
-    for (const r of chosen) {
-      const id = d.newId()
-      d.repos.transactions.create(
-        {
-          id,
-          accountId: account.id,
-          source: 'csv',
-          date: r.date!,
-          amountCents: r.amountCents!,
-          descriptionRaw: r.description,
-          payee: r.payee,
-          importBatchId: batchId,
-        },
-        [{ id: d.newId(), spaceId, amountCents: r.amountCents! }],
-      )
-      created.push(id)
-    }
+    d.repos.transactions.createMany(items)
   })
-
-  let rulesApplied = 0
-  for (const id of created) {
-    if (applyRulesToTransaction(d, id).changed) rulesApplied++
-    announceTransaction(d, 'transaction.created', id) // after rules, so pads see the final state
-  }
-
+  // Recorded with the rows, so a restart during the batches below can't lose it.
   recordAudit(
     d.repos.audit,
     {
@@ -197,6 +196,27 @@ export function commitImport(
     d.now(),
     d.newId,
   )
+
+  const hasRules = d.repos.rules.listForSpace(spaceId).length > 0
+  let rulesApplied = 0
+  for (let i = 0; i < items.length; i += BATCH) {
+    await pause()
+    const ids = items.slice(i, i + BATCH).map((item) => item.txn.id)
+    if (!hasRules) {
+      // Nothing can have moved them, so there is nothing to look up.
+      for (const transactionId of ids)
+        d.events?.emit({ type: 'transaction.created', spaceId, transactionId })
+      continue
+    }
+    // One save per batch rather than per row.
+    d.repos.transaction(() => {
+      for (const id of ids) {
+        if (applyRulesToTransaction(d, id).changed) rulesApplied++
+        announceTransaction(d, 'transaction.created', id) // after rules, so pads see the final state
+      }
+    })
+  }
+
   const duplicates = rows.filter((r) => r.status === 'duplicate').length
   return {
     batchId,
