@@ -153,7 +153,7 @@ Get its ID:
 sudo blkid /dev/<the same name>
 ```
 
-Create the place it appears, then open the list of drives to connect at startup:
+Make an empty folder where the drive's files will show up, then open the file that lists the drives to connect when the Pi starts:
 
 ```bash
 sudo mkdir -p /mnt/pond-backups && sudo nano /etc/fstab
@@ -173,7 +173,7 @@ sudo systemctl daemon-reload && sudo mount -a && sudo chown 1000:1000 /mnt/pond-
 
 The last part must show your drive. Your backup folder is **`/mnt/pond-backups`**. Use that folder itself, **not a folder inside it**: it still exists when the drive is missing, so Pond can start. Pond keeps a marker file on the drive, and refuses to back up when it can't find it, instead of quietly filling the system drive.
 
-**Pond may not see a drive that connects after it starts.** If you plug the drive back in, or Pond says its marker is missing after a restart, run this:
+**Later, once Pond is running (step 6):** Pond may not see a drive that connects after it starts. If you plug the drive back in, or Pond says its marker is missing after a restart, run this. You don't need it now:
 
 ```bash
 sudo mount -a && cd ~/pond/deploy && docker compose restart pond
@@ -232,7 +232,7 @@ On the Pi:
 cd ~/pond/deploy && docker compose cp caddy:/data/caddy/pki/authorities/local/root.crt ~/pond-root.crt && sha256sum ~/pond-root.crt
 ```
 
-This copies only the public certificate. On your computer (not in the Pi connection):
+This copies only the public certificate. Now open a **second terminal window on your own computer**, one that isn't connected to the Pi. Run the rest of step 7 there:
 
 ```bash
 scp <your-username>@pond.local:pond-root.crt .
@@ -247,6 +247,8 @@ Check that your copy is identical. The long code must match the Pi's. If it does
 | Linux | `sha256sum pond-root.crt` |
 
 ### Mac
+
+In that window on your Mac, not on the Pi (the Pi answers `security: command not found`):
 
 ```bash
 security add-trusted-cert -r trustRoot -p ssl -k ~/Library/Keychains/login.keychain-db pond-root.crt

@@ -2,7 +2,7 @@ import type { BackupView } from '@pond/shared'
 import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { VSwitch } from 'vuetify/components'
+import { VBtn, VSwitch } from 'vuetify/components'
 import { mountWithVuetify } from '../../testing/mountWithVuetify'
 import BackupsPanel from './BackupsPanel.vue'
 
@@ -75,5 +75,20 @@ describe('<BackupsPanel />', () => {
     await button('Save').trigger('click')
     await flushPromises()
     expect(apiMock.mock.calls.at(-1)![1].body.schedule.enabled).toBe(false)
+  })
+
+  /**
+   * Inputs:   the folder is on but its marker is missing
+   * Expected: "Reconnect the folder" is outlined, so it takes the warning's own text colour; a
+   *           filled button there has dark text on a dark fill in the dark theme
+   */
+  it('shows a readable Reconnect button inside the warning', async () => {
+    const { wrapper } = await show(
+      view({ folder: { path: '/backups', available: true, enabled: true, connected: false } }),
+    )
+    const reconnect = wrapper
+      .findAllComponents(VBtn)
+      .find((b) => b.text() === 'Reconnect the folder')!
+    expect(reconnect.props('variant')).toBe('outlined')
   })
 })

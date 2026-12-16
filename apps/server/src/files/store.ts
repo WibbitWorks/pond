@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import type { Crypto } from '../crypto/index.js'
+import { syncDir } from '../durable.js'
 
 /** Where a file lives. Every part is checked: a pad can't name a path, only ids. */
 export interface FileRef {
@@ -56,6 +57,9 @@ export function createDiskFileStore(root: string, crypto: Crypto): FileStore {
           flush: true,
         })
         await fs.rename(temp, target)
+        // The new name, and any folder just made for it, must reach the disk too.
+        const space = path.dirname(target)
+        for (const dir of [space, path.dirname(space), root, path.dirname(root)]) syncDir(dir)
       } finally {
         await fs.rm(temp, { force: true })
       }
