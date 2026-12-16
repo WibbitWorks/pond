@@ -80,6 +80,11 @@ Both noticed in the Pi trial, importing 5,000 rows:
 - **Show progress.** While saving, the Import button only spins. A bar with plain words ("Importing 5,000 transactions…") would show Pond is still working. A true percentage is more work: the server saves all rows in one step (`security-review.md`, C3), so it has nothing to report along the way.
 - **Keep the Import button in view.** It sits below the preview rows, so you have to scroll to the bottom to reach it. Pin the buttons to the bottom of the dialog and scroll only the rows.
 
+- **Import straight from the sample.** The sample already shows that the columns are read correctly and Pond has checked every row, so offer "Import N rows" there instead of "Review rows". Looking through the rows would need to stay possible, for skipping some or including duplicates.
+
+## Get the certificate from Pond itself
+Noticed in the Pi trial: trusting the certificate on a phone means copying a file off the Pi with `scp` and sending it on, which a household member won't do. Offer the public certificate as a download from Pond's address, with the steps for that device. Care needed: the download happens before the device trusts Pond, so someone on the network could swap the file; show how to compare its fingerprint with the Pi's. Serve only the public certificate, never the folder that holds its private key.
+
 ## Backups in their own area
 Noticed in the Pi trial: give backups their own place in the sidebar instead of a section inside Settings. Making, checking and restoring backups is something a person returns to, and its warnings would be easier to find.
 
