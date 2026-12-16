@@ -90,16 +90,16 @@ Item 1, then 2, then 3, 5, 4, then 8 and 8b. Do 10 beforehand. Items 7 and 9 wai
 
 | Item | Date | Result | Notes |
 |---|---|---|---|
-| 1 Install from the page | | | |
-| 2 HTTPS, computer | | | |
+| 1 Install from the page | 2026-12-16 | Passed, but not a fresh Pi | The earlier Pond was removed and the published `0.9.0` installed; Docker and Git were already there. First backup went to a second USB drive. Time not recorded. Unclear: step 4, "Create the place it appears"; step 4, the restart command shown before Pond is started; step 7, that the Mac command is run on the Mac, not the Pi |
+| 2 HTTPS, computer | 2026-12-16 | Passed | A Mac: padlock, no warning. Browser and system version not recorded |
 | 2 HTTPS, phone | | | |
-| 3 Backup cost (8 GB) | | | |
+| 3 Backup cost (8 GB) | 2026-12-16 | Passed | 5,000 made-up transactions, 2 Spaces, a 1 MB PDF and a 2 MB JPEG; backup 7.1 MB, a few seconds. Slowest health response: 2.9 s manual and 2.9 s scheduled. Highest server memory: 409 MB and 411 MB. Database size not recorded. Timed from a Mac with `curl -4` (without it, looking up the `.local` name added 5 s) |
 | 3 Backup cost (4 GB) | | | |
-| 4 Restore, same Pi | | | |
-| 4 Restore, fresh Pi | | | |
-| 5 USB drive | | | |
+| 4 Restore, same Pi | 2026-12-16 | Passed | From a downloaded backup. A change made after it was gone and the data came back. Time not recorded |
+| 4 Restore, fresh Pi | 2026-12-16 | Passed, on an erased Pond, not a fresh Pi | Data volume removed (certificate kept), then restored from the first-run screen with no account; everything came back. The new-certificate step was therefore not tried. About 5 s from stopping to "A backup was restored" (from the log) |
+| 5 USB drive | 2026-12-16 | Passed | A second USB drive, ext4. Unplugged: the backup failed with "The backup folder's marker is missing" and Settings warned. Plugged back in, then `mount -a` and a restart: the warning cleared without pressing anything and a backup worked. Reboot with the drive in: it mounted and Pond was healthy. Reboot with it out: Pond was healthy and warned, the backup failed, and nothing was written to the Pi's own drive. The marker file behaved as `install.md` says. Found: in dark mode the warning's "Reconnect the folder" button shows no label |
 | 7 SimpleFIN over a week | | | |
 | 8 Power cuts | | | |
-| 8b 20,000-row CSV import | | | |
+| 8b 20,000-row CSV import | 2026-12-16 | **Failed** | Pond stopped answering for several minutes (about 3 to 4, not timed). Reloading the page spun; stopping it showed "Can't reach Pond". On a Mac the same import takes 9.8 s (5,000 rows: 2.4 s), so the time grows with the row count. Fix needed: see the two choices above. **Afterwards the Transactions page stayed on "Loading items".** Cause: with two Spaces, the list query searches all of a Space's splits for each of the other Space's transactions (7 s on a Mac with 20,000 and 5,000; 0.003 s for the count when it searches by transaction) |
 | 9 Update between releases | | | |
 | 10 Security review | | | |
