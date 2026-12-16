@@ -228,7 +228,10 @@ async function backUp(destination: 'download' | 'folder') {
             Pond's marker is missing from the folder, so it won't write there. Check that the drive
             or share is connected, then reconnect it.
             <div class="mt-2">
-              <v-btn size="small" :loading="busy" @click="save(true)">Reconnect the folder</v-btn>
+              <!-- Outlined takes the alert's text colour; a filled button is unreadable here in dark. -->
+              <v-btn size="small" variant="outlined" :loading="busy" @click="save(true)"
+                >Reconnect the folder</v-btn
+              >
             </div>
           </v-alert>
         </template>
