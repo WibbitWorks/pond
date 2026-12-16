@@ -85,6 +85,9 @@ Both noticed in the Pi trial, importing 5,000 rows:
 ## Get the certificate from Pond itself
 Noticed in the Pi trial: trusting the certificate on a phone means copying a file off the Pi with `scp` and sending it on, which a household member won't do. Offer the public certificate as a download from Pond's address, with the steps for that device. Care needed: the download happens before the device trusts Pond, so someone on the network could swap the file; show how to compare its fingerprint with the Pi's. Serve only the public certificate, never the folder that holds its private key.
 
+## Say why there's no last backup after a restore
+Noticed in the Pi trial: a restore clears the "last saved" times on purpose, so the screen says "Never" while older backups sit on the drive. Say "None since you restored" instead.
+
 ## Backups in their own area
 Noticed in the Pi trial: give backups their own place in the sidebar instead of a section inside Settings. Making, checking and restoring backups is something a person returns to, and its warnings would be easier to find.
 
