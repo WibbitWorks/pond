@@ -72,6 +72,17 @@ An account an administrator creates keeps the administrator's password until the
 ## A simpler way to back up off-site
 Online backups through rclone were removed because setting them up asked too much of a home user (`simple-setup-design.md`). What's lost is automatic off-site backup. Only worth revisiting if someone can turn it on without a terminal or a pasted setup. Not planned.
 
+## Restore from a backup already in the backup folder
+Today restore only takes an uploaded file (`backup-restore.md`), even when the backup sits on the drive plugged into Pond. Someone has to copy it to their computer first, and a drive formatted as ext4 can't be read by most Macs or Windows computers. Wanted (noticed in the Pi trial): on the Restore card, also offer a list of the backups in the backup folder, newest first. It needs the same checks, passphrase and password re-check as an upload, and must accept only files Pond lists there, never a typed path. The first-run screen needs its own decision, since it works with no account and a list would show anyone on the network what backups exist.
+
+## A clearer CSV import screen
+Both noticed in the Pi trial, importing 5,000 rows:
+- **Show progress.** While saving, the Import button only spins. A bar with plain words ("Importing 5,000 transactions…") would show Pond is still working. A true percentage is more work: the server saves all rows in one step (`security-review.md`, C3), so it has nothing to report along the way.
+- **Keep the Import button in view.** It sits below the preview rows, so you have to scroll to the bottom to reach it. Pin the buttons to the bottom of the dialog and scroll only the rows.
+
+## Backups in their own area
+Noticed in the Pi trial: give backups their own place in the sidebar instead of a section inside Settings. Making, checking and restoring backups is something a person returns to, and its warnings would be easier to find.
+
 ## Other ideas
 - **Debt payoff planner** (snowball or avalanche) from loan and card balances plus interest rates.
 - **Cash-flow forecast** from recurring items.
