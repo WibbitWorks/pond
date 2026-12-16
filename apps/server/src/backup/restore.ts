@@ -17,6 +17,7 @@ import type { BackupLock } from './lock.js'
 import type { BackupPaths } from './paths.js'
 import type { SafetyCopies } from './safety.js'
 import { stagingDir, writeJournal } from './swap.js'
+import { syncDir, syncTree } from '../durable.js'
 import type { BackupDb } from './types.js'
 
 /** Room kept free on top of what a step needs. */
@@ -32,6 +33,8 @@ export interface RestoreDeps {
   /** The LilyPads this version ships, with the migrations it knows. */
   shippedPads: () => Map<string, { name: string; migrations: string[] }>
   freeBytes?: (dir: string) => Promise<number>
+  /** Saves a folder's contents to disk. */
+  flush?: (dir: string) => Promise<void>
 }
 
 export const diskFreeBytes = async (dir: string): Promise<number> => {
@@ -242,6 +245,11 @@ export class RestoreService {
         throw new BackupError('restore_expired', 'Check the backup file again.')
       await this.d.safety.beforeRestore()
       await fsp.rm(path.join(this.d.paths.restoreDir, 'upload'), { recursive: true, force: true })
+      // The swap moves these by renaming, which doesn't save what is in them.
+      const unpacked = stagingDir(this.d.paths, staged.id)
+      await (this.d.flush ?? syncTree)(unpacked)
+      for (const dir of [path.dirname(unpacked), this.d.paths.restoreDir, this.d.paths.dataDir])
+        syncDir(dir)
       writeJournal(this.d.paths, {
         state: 'ready',
         id: staged.id,

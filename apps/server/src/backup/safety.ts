@@ -7,6 +7,7 @@
 import { randomBytes } from 'node:crypto'
 import fs from 'node:fs/promises'
 import path from 'node:path'
+import { syncDir, syncTree } from '../durable.js'
 import { BackupError } from './errors.js'
 import { filePathOf, listFileEntries } from './files.js'
 import type { GatedFileStore } from './fileGate.js'
@@ -28,6 +29,8 @@ export function createSafetyCopies(o: {
   paths: BackupPaths
   now: () => Date
   gate?: Pick<GatedFileStore, 'hold'>
+  /** Saves a folder's contents to disk. */
+  flush?: (dir: string) => Promise<void>
 }): SafetyCopies {
   const take = async (kind: SafetyKind): Promise<string> => {
     const stamp = o.now().toISOString().replace(/[:.]/g, '-')
@@ -55,7 +58,10 @@ export function createSafetyCopies(o: {
           await fs.link(from, to).catch(() => fs.copyFile(from, to))
         }
       }
+      await (o.flush ?? syncTree)(partial)
       await fs.rename(partial, final)
+      syncDir(o.paths.safetyDir)
+      syncDir(o.paths.dataDir)
     } catch {
       await fs.rm(partial, { recursive: true, force: true }).catch(() => {})
       throw new BackupError(
