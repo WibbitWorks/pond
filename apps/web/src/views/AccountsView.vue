@@ -2,6 +2,7 @@
 import type { AccountView } from '@pond/shared'
 import { onMounted, ref, watch } from 'vue'
 import { MoneyAmount } from '../components/common'
+import BankSync from '../components/connections/BankSync.vue'
 import AccountDialog from '../components/ledger/AccountDialog.vue'
 import BalanceDialog from '../components/ledger/BalanceDialog.vue'
 import { useAction } from '../composables/useAction'
@@ -61,6 +62,11 @@ async function archive(a: AccountView) {
   <v-alert v-if="error" type="error" variant="tonal" density="compact" class="mb-4">{{
     error
   }}</v-alert>
+  <BankSync
+    :key="space.spaceId.value ?? ''"
+    :account-ids="accounts.map((a) => a.id)"
+    @synced="load"
+  />
   <p v-if="!space.spaceId.value" class="text-medium-emphasis">
     Choose a Space to see its accounts.
   </p>
