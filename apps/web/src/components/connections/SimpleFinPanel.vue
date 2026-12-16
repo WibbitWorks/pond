@@ -5,12 +5,12 @@ import { api } from '../../api'
 import { useAction } from '../../composables/useAction'
 import ConnectSimpleFinDialog, { type ConnectResult } from './ConnectSimpleFinDialog.vue'
 import ConnectionCard from './ConnectionCard.vue'
+import { SIMPLEFIN_URL } from './simplefin'
 
 /**
  * The SimpleFIN section of Settings: the steps for a first connection, then one card for each
  * SimpleFIN account linked (docs/simplefin-setup-design.md).
  */
-const SIMPLEFIN_URL = 'https://bridge.simplefin.org/simplefin'
 const { busy, error, run } = useAction()
 const connections = ref<ConnectionView[]>([])
 const connectOpen = ref(false)

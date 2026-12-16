@@ -49,6 +49,27 @@ describe('<ConnectionCard :connection />', () => {
   })
 
   /**
+   * Function: ConnectionCard (SimpleFIN link)
+   * Inputs:   a connection with a bank warning; then one with no error; then a disconnected one
+   *           with an old error
+   * Expected: only the first links to SimpleFIN, in a new tab without referrer or opener
+   */
+  it('links to SimpleFIN when the connection has a problem', () => {
+    const link = 'a[href="https://bridge.simplefin.org/simplefin"]'
+    const lastError = 'Connection to Test Bank may need attention. Auth required'
+    const a = mountCard(connection({ status: 'error', lastError })).get(link)
+    expect(a.text()).toBe('Open SimpleFIN')
+    expect(a.attributes('target')).toBe('_blank')
+    expect(a.attributes('rel')).toBe('noopener noreferrer')
+    expect(mountCard(connection()).find(link).exists()).toBe(false)
+    expect(
+      mountCard(connection({ status: 'revoked', lastError }))
+        .find(link)
+        .exists(),
+    ).toBe(false)
+  })
+
+  /**
    * Function: ConnectionCard (display)
    * Inputs:   an active connection never synced, with one unassigned account; then one with an
    *           error and a last-error message
