@@ -76,7 +76,7 @@ From the CSV import review (C3): a file at the limit commits 20,000 rows in one 
 
 ## 9. Update between releases
 
-**Can't be done yet:** there is no `0.9` release. It waits for M9b. Until then, repeat the update from `install.md` between two commits that change the database, as already done on 2026-11-27 and 2026-11-28.
+**Can't be done yet:** `0.9.0` is the only release, so there is nothing to update to. Until there is a second one, repeat the update from `install.md` between two commits that change the database, as already done on 2026-11-27 and 2026-11-28.
 
 ## 10. Security review
 

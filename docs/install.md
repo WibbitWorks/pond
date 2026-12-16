@@ -2,7 +2,7 @@
 
 This takes you from a blank drive to your first backup. It also covers updating, forgotten passwords and getting your data back after a failure.
 
-> **Pond isn't released yet.** Try it with made-up data. Parts of this page haven't been tried on real hardware; [what has been tried](#what-has-been-tried) is listed at the end.
+> **Pond is still in testing.** Releases are numbered `0.9.x`, and `1.0.0` isn't out yet, so use made-up data. Parts of this page haven't been tried on real hardware; [what has been tried](#what-has-been-tried) is listed at the end.
 
 You'll type some commands. Where a command has `<something in angle brackets>`, replace it, brackets and all, with your own value. This page assumes your Pi is named `pond`.
 
@@ -192,6 +192,7 @@ cd ~/pond/deploy && cp -n .env.example .env && nano .env
 | `POND_ADDRESS` | `pond.local`, or the name of your Pi followed by `.local`. No `https://` and no port |
 | `POND_TIMEZONE` | Your time zone, such as `America/Chicago`. `timedatectl` shows the Pi's. It sets bank dates and backup times |
 | `POND_BACKUP_FOLDER` | The folder from step 4 |
+| `POND_VERSION` | While Pond is in testing, the exact release you downloaded in step 3, such as `0.9.0`. **The `1` already there doesn't work until `1.0.0` exists.** `git describe --tags` shows your release |
 
 Leave the other settings as they are. Save with Ctrl+O and Enter, then leave with Ctrl+X.
 
@@ -334,7 +335,7 @@ cosign verify \
 
 It must finish without an error. If it fails, don't update, and tell the project.
 
-4. Download the new image and restart Pond:
+4. While Pond is in testing, change `POND_VERSION` in `.env` to the version you checked out in step 2. Then download the new image and restart Pond:
 
 ```bash
 cd ~/pond/deploy && docker compose pull && docker compose up -d
@@ -342,7 +343,7 @@ cd ~/pond/deploy && docker compose pull && docker compose up -d
 
 5. After a minute, check that `docker compose ps` shows `pond` as **healthy**, and sign in.
 
-`.env` has `POND_VERSION=1`, which follows the newest 1.x release: `docker compose pull` never moves you to a new major version by itself. While Pond is in testing, set `POND_VERSION` to the exact test version, such as `0.9.0`. To turn off the daily "is there a newer release" check, set `POND_UPDATE_CHECK=false` in `.env`. That check sends only the name "Pond", but **GitHub sees your home's IP address.**
+`.env` has `POND_VERSION=1`, which follows the newest 1.x release: `docker compose pull` never moves you to a new major version by itself. Test releases (`0.9.x`) have no such shortcut, so `.env` must name the exact one. To turn off the daily "is there a newer release" check, set `POND_UPDATE_CHECK=false` in `.env`. That check sends only the name "Pond", but **GitHub sees your home's IP address.**
 
 **To build Pond from the source on the Pi instead** (for example to try an unreleased change), add `:compose.build.yml` to the `COMPOSE_FILE` line in `.env`, then use `docker compose up -d --build`.
 
@@ -457,4 +458,4 @@ As of 2026-11-28, by one person with made-up data on a Raspberry Pi with 8 GB of
 
 - **Worked:** installing from source on a Pi that already had Docker and Git; HTTPS; exporting the certificate and copying it to a Mac; updates, including two that changed the database; a backup to a folder on the system drive; restoring on the same Pi; restarting the Pi.
 - **Commands checked on a Mac, not a Pi:** a fresh download from GitHub, then starting Pond, exporting and checking the certificate, updating (with nothing new to download), resetting a password, restoring a backup onto an empty copy, and erasing. Settings were edited by a script, account and backup steps were done by script rather than on screen, ports were closed to other devices, and no certificate was added to the computer's trusted list.
-- **Not yet tried:** this page from start to finish on a Pi; setting up a new Pi; the Docker installation steps; a USB backup drive; restoring onto a new Pi; recording whether a browser accepts the certificate without a warning; trusting it on Windows, iPhone, iPad, Android or Firefox; a 4 GB Pi; using an IP address or another port on a Pi.
+- **Not yet tried:** installing a published release on a Pi (the tries above built from source); this page from start to finish on a Pi; setting up a new Pi; the Docker installation steps; a USB backup drive; restoring onto a new Pi; recording whether a browser accepts the certificate without a warning; trusting it on Windows, iPhone, iPad, Android or Firefox; a 4 GB Pi; using an IP address or another port on a Pi.
