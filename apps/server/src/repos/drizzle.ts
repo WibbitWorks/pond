@@ -827,7 +827,9 @@ export function createDrizzleRepos(
                 .where(
                   and(
                     eq(splitsTable.transactionId, transactions.id),
-                    eq(splitsTable.spaceId, spaceId),
+                    // The + keeps SQLite off the Space index here: it would read all of the
+                    // Space's splits again for every other Space's transaction.
+                    sql`+${splitsTable.spaceId} = ${spaceId}`,
                   ),
                 ),
             ),
