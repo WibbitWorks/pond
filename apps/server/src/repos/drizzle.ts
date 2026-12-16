@@ -49,6 +49,7 @@ import {
   type AuditRecord,
   type CategoryRecord,
   type NewSplit,
+  type NewTransaction,
   type Repos,
   type RuleRecord,
   type SplitRecord,
@@ -59,6 +60,9 @@ import {
 } from './types.js'
 
 /** Real repositories: the only place (with db/ and migrations) that talks to Drizzle/SQLite. */
+/** Rows per insert statement: well inside SQLite's limit on values. */
+const INSERT_ROWS = 500
+
 export function createDrizzleRepos(
   handle: DbHandle,
   now: () => Date = () => new Date(),
@@ -154,23 +158,40 @@ export function createDrizzleRepos(
       .orderBy(asc(splitsTable.id))
       .all()
       .map(toSplit)
+  const splitRow = (transactionId: string, sp: NewSplit) => ({
+    id: sp.id,
+    transactionId,
+    spaceId: sp.spaceId,
+    categoryId: sp.categoryId ?? null,
+    amountCents: sp.amountCents,
+    memo: sp.memo ?? null,
+    reimbursable: sp.reimbursable ?? false,
+    createdAt: iso(),
+    updatedAt: iso(),
+  })
   const insertSplits = (transactionId: string, list: NewSplit[]) => {
-    for (const sp of list) {
-      db.insert(splitsTable)
-        .values({
-          id: sp.id,
-          transactionId,
-          spaceId: sp.spaceId,
-          categoryId: sp.categoryId ?? null,
-          amountCents: sp.amountCents,
-          memo: sp.memo ?? null,
-          reimbursable: sp.reimbursable ?? false,
-          createdAt: iso(),
-          updatedAt: iso(),
-        })
-        .run()
-    }
+    for (const sp of list) db.insert(splitsTable).values(splitRow(transactionId, sp)).run()
   }
+  const transactionRow = (t: NewTransaction) => ({
+    id: t.id,
+    accountId: t.accountId,
+    externalId: t.externalId ?? null,
+    source: t.source,
+    date: t.date,
+    postedAt: t.postedAt ?? null,
+    transactedAt: t.transactedAt ?? null,
+    amountCents: t.amountCents,
+    descriptionRaw: t.descriptionRaw,
+    payee: t.payee ?? null,
+    memo: t.memo ?? null,
+    pending: t.pending ?? false,
+    private: t.private ?? false,
+    needsReview: t.needsReview ?? false,
+    userEdited: t.userEdited ?? false,
+    importBatchId: t.importBatchId ?? null,
+    createdAt: iso(),
+    updatedAt: iso(),
+  })
   const assertBalanced = (amountCents: number, list: readonly { amountCents: number }[]) => {
     const problem = checkSplits(amountCents, list)
     if (problem) throw new SplitInvariantError(problem)
@@ -748,29 +769,28 @@ export function createDrizzleRepos(
         mapWrite(() =>
           handle.sqlite.transaction(() => {
             assertBalanced(t.amountCents, list)
-            db.insert(transactions)
-              .values({
-                id: t.id,
-                accountId: t.accountId,
-                externalId: t.externalId ?? null,
-                source: t.source,
-                date: t.date,
-                postedAt: t.postedAt ?? null,
-                transactedAt: t.transactedAt ?? null,
-                amountCents: t.amountCents,
-                descriptionRaw: t.descriptionRaw,
-                payee: t.payee ?? null,
-                memo: t.memo ?? null,
-                pending: t.pending ?? false,
-                private: t.private ?? false,
-                needsReview: t.needsReview ?? false,
-                userEdited: t.userEdited ?? false,
-                importBatchId: t.importBatchId ?? null,
-                createdAt: iso(),
-                updatedAt: iso(),
-              })
-              .run()
+            db.insert(transactions).values(transactionRow(t)).run()
             insertSplits(t.id, list)
+          })(),
+        ),
+      createMany: (items) =>
+        mapWrite(() =>
+          handle.sqlite.transaction(() => {
+            for (const { txn, splits } of items) assertBalanced(txn.amountCents, splits)
+            // Many rows to a statement: one at a time takes too long on a Raspberry Pi.
+            for (let i = 0; i < items.length; i += INSERT_ROWS) {
+              const chunk = items.slice(i, i + INSERT_ROWS)
+              db.insert(transactions)
+                .values(chunk.map(({ txn }) => transactionRow(txn)))
+                .run()
+              const rows = chunk.flatMap(({ txn, splits }) =>
+                splits.map((sp) => splitRow(txn.id, sp)),
+              )
+              for (let j = 0; j < rows.length; j += INSERT_ROWS)
+                db.insert(splitsTable)
+                  .values(rows.slice(j, j + INSERT_ROWS))
+                  .run()
+            }
           })(),
         ),
       findById(id) {
@@ -931,9 +951,22 @@ export function createDrizzleRepos(
           .where(and(eq(transactions.accountId, accountId), gte(transactions.date, fromDate)))
           .orderBy(desc(transactions.date), desc(transactions.id))
           .all()
+        // All the splits in one query: one per transaction stalls a large account.
+        const byTxn = new Map<string, SplitRecord[]>()
+        for (const { s } of db
+          .select({ s: splitsTable })
+          .from(splitsTable)
+          .innerJoin(transactions, eq(transactions.id, splitsTable.transactionId))
+          .where(and(eq(transactions.accountId, accountId), gte(transactions.date, fromDate)))
+          .orderBy(asc(splitsTable.id))
+          .all()) {
+          const list = byTxn.get(s.transactionId) ?? []
+          list.push(toSplit(s))
+          byTxn.set(s.transactionId, list)
+        }
         return rows.map((r) => ({
           txn: toTxn(r.t),
-          splits: splitsOf(r.t.id),
+          splits: byTxn.get(r.t.id) ?? [],
           account: {
             id: r.a.id,
             name: r.a.name,

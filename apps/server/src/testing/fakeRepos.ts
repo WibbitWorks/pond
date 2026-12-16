@@ -463,6 +463,14 @@ export function createFakeRepos(now: () => Date = () => new Date(), schemaVersio
         })
         putSplits(t.id, list)
       },
+      createMany(items) {
+        for (const { txn, splits } of items) {
+          assertBalanced(txn.amountCents, splits)
+          if (!accounts.has(txn.accountId)) throw new MissingParentError('unknown account')
+          checkSplitParents(splits)
+        }
+        for (const { txn, splits } of items) this.create(txn, splits)
+      },
       findById(id) {
         const t = txns.get(id)
         return t && withSplits(t)

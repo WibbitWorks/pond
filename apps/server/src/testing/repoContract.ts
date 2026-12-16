@@ -650,6 +650,27 @@ export function repoContract(label: string, make: () => Repos): void {
     })
 
     /**
+     * Function: transactions.createMany(items)
+     * Inputs:   1,200 balanced transactions; then two more where the second is one cent short
+     * Expected: all 1,200 are stored with their splits; the second call stores neither of its two
+     */
+    it('stores many transactions at once, or none of them', () => {
+      const r = ledgerWorld()
+      const item = (n: number, cents = -1000) => ({
+        txn: buildTransaction({ id: `t${n}`, accountId: 'A1', amountCents: -1000 }),
+        splits: [sp(`s${n}`, 'S1', cents)],
+      })
+      r.transactions.createMany(Array.from({ length: 1200 }, (_, n) => item(n)))
+      expect(r.transactions.countForAccount('A1')).toBe(1200)
+      expect(r.transactions.findById('t1199')!.splits.map((x) => x.id)).toEqual(['s1199'])
+
+      expect(() => r.transactions.createMany([item(1200), item(1201, -999)])).toThrow(
+        SplitInvariantError,
+      )
+      expect(r.transactions.countForAccount('A1')).toBe(1200)
+    })
+
+    /**
      * Function: transactions.create(txn, splits) (parents and atomicity)
      * Inputs:   an unknown account; then a valid account with a split in an unknown Space
      * Expected: MissingParentError both times, and the failed second attempt leaves no

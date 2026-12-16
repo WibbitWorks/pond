@@ -389,6 +389,10 @@ export interface TransactionRepo {
    * (account, externalId); MissingParentError for an unknown account, Space or category.
    */
   create(txn: NewTransaction, splits: NewSplit[]): void
+  /**
+   * Like `create` for many at once, fast enough for a large import: all are stored, or none.
+   */
+  createMany(items: readonly { txn: NewTransaction; splits: NewSplit[] }[]): void
   findById(id: string): TransactionWithSplits | undefined
   /**
    * Applies `patch`. When the amount changes or `splits` is given, the final splits must still

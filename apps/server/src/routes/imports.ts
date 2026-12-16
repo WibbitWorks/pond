@@ -36,8 +36,8 @@ export function registerImportRoutes(
     '/imports',
     'editor',
     validateBody(commitImportSchema),
-    run((req, res) => {
-      res.status(201).json({ result: commitImport(deps, actor(req), space(req), req.body) })
+    run(async (req, res) => {
+      res.status(201).json({ result: await commitImport(deps, actor(req), space(req), req.body) })
     }),
   )
 }
