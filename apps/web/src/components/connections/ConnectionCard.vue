@@ -4,6 +4,7 @@ import { computed, ref } from 'vue'
 import { api } from '../../api'
 import { useAction } from '../../composables/useAction'
 import { useSpacesStore } from '../../stores/spaces'
+import { SIMPLEFIN_URL } from './simplefin'
 
 /** One SimpleFIN account: its status, its bank accounts (with a Space for each), and sync controls. */
 const props = defineProps<{ connection: ConnectionView }>()
@@ -146,6 +147,12 @@ async function disconnect() {
         class="mb-3"
       >
         {{ connection.lastError }}
+        <div v-if="live" class="mt-1">
+          <a :href="SIMPLEFIN_URL" target="_blank" rel="noopener noreferrer" class="text-reset"
+            >Open SimpleFIN</a
+          >
+          to reconnect a bank, then {{ noAccounts ? 'try again' : 'sync again' }}.
+        </div>
       </v-alert>
       <v-alert v-if="error" type="error" variant="tonal" density="compact" class="mb-3">{{
         error
