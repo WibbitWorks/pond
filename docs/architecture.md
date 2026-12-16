@@ -50,7 +50,7 @@ One household runs one Pond install on its own hardware. Pond pulls read-only ba
   - `restore/` and `tmp/` (only while a restore or backup is under way)
 - A second mount, `/backups`, is the only folder on this computer backups are written to.
 - **v1 is home-network only.** No port forwarding. Remote access (Tailscale) comes later.
-- **Updates today:** from source, with `git pull` and then `docker compose up -d --build` (`install.md`). Pond takes a safety copy by itself at start-up before running new migrations. **Planned for releases (M9b), not built:** published images updated with `docker compose pull && docker compose up -d`, and an "update available" notice. One-click updates come later.
+- **Updates:** published images, updated by checking out the release and running `docker compose pull && docker compose up -d`, or a build from source with `docker compose up -d --build` (`install.md`). Administrators see an "update available" notice. Pond takes a safety copy by itself at start-up before running new migrations. One-click updates come later.
 
 ## Request lifecycle
 
