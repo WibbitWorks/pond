@@ -20,6 +20,7 @@ const view = (over: Partial<BackupView> = {}): BackupView => ({
   folder: { path: '/backups', available: true, enabled: false, connected: false },
   lastFolderBackupAt: null,
   lastDownloadAt: null,
+  restoredAt: null,
   running: false,
   restorePending: false,
   warnings: [],
@@ -52,6 +53,18 @@ describe('<BackupsPanel />', () => {
     expect(wrapper.text()).not.toMatch(/online storage/i)
     expect(wrapper.text()).toContain("won't survive a fire or theft")
     expect(scheduleSwitch()).toBeUndefined()
+  })
+
+  /**
+   * Inputs:   no saved times, once on a new install and once after a restore
+   * Expected: "Never" on the new install; "None since you restored" after the restore
+   */
+  it('says "None since you restored" instead of "Never" after a restore', async () => {
+    const fresh = await show(view())
+    expect(fresh.wrapper.text()).toContain('Last saved to the folder: Never')
+    const restored = await show(view({ restoredAt: '2026-12-10T12:00:00.000Z' }))
+    expect(restored.wrapper.text()).toContain('Last saved to the folder: None since you restored')
+    expect(restored.wrapper.text()).not.toContain('Never')
   })
 
   /**

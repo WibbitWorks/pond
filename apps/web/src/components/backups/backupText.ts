@@ -1,9 +1,15 @@
 import type { BackupWarning } from '@pond/shared'
 
-export const when = (iso: string | null): string =>
+/**
+ * A restore clears the saved times on purpose, so after one the honest answer is "None since you
+ * restored", not "Never": older backups may still sit on the drive.
+ */
+export const when = (iso: string | null, restoredAt: string | null = null): string =>
   iso
     ? new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
-    : 'Never'
+    : restoredAt
+      ? 'None since you restored'
+      : 'Never'
 
 const REASONS: Record<string, string> = {
   folder_marker_missing: "The backup folder's drive or share doesn't seem to be connected.",

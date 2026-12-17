@@ -9,6 +9,7 @@ import { Readable } from 'node:stream'
 import request from 'supertest'
 import { afterEach, describe, expect, it } from 'vitest'
 import { readArchive } from '../backup/archive.js'
+import { resetStatusAfterRestore } from '../backup/settings.js'
 import { journalPath } from '../backup/swap.js'
 import { createCrypto } from '../crypto/index.js'
 import { fakeDbContent, type FakeDbContent } from '../testing/fakeBackupDb.js'
@@ -365,6 +366,18 @@ describe('BackupService.runDue() and warnings', () => {
     await w.reauth()
     await w.settings({}, { enabled: true })
     expect(w.env.ctx.backups.warnings()).toEqual([])
+  })
+
+  /**
+   * Inputs:   a view before and after resetStatusAfterRestore runs, as it does after a restore
+   * Expected: restoredAt is null before and the restore time after, so the screen can say
+   *           "None since you restored"
+   */
+  it('reports when a restore cleared the saved times', async () => {
+    const w = await world()
+    expect((await w.env.ctx.backups.view()).restoredAt).toBeNull()
+    resetStatusAfterRestore(w.env.ctx.repos.settings, new Date('2026-12-10T12:00:00.000Z'))
+    expect((await w.env.ctx.backups.view()).restoredAt).toBe('2026-12-10T12:00:00.000Z')
   })
 
   /**

@@ -19,7 +19,13 @@ const envSchema = z.object({
   /** Secure cookies. Always on in production; elsewhere set false for plain-HTTP local dev. */
   POND_COOKIE_SECURE: z.enum(['true', 'false']).optional(),
   /** IANA zone used to turn bank timestamps into calendar days. Defaults to this machine's zone. */
-  POND_TIMEZONE: z.string().refine(isTimeZone, 'Not a time zone, like America/Chicago').optional(),
+  POND_TIMEZONE: z
+    .string()
+    .refine(
+      isTimeZone,
+      'Not a time zone, like America/Chicago (check the spelling, such as America and not American)',
+    )
+    .optional(),
   /** Tell browsers to use only https for this host name (HSTS). See docs/ship-design.md. */
   POND_HSTS: z.enum(['true', 'false']).optional(),
   /** How often bank data is pulled (hours). Clamped to 4..24; SimpleFIN refreshes about daily. */
@@ -38,6 +44,17 @@ const envSchema = z.object({
 })
 
 export type Config = ReturnType<typeof loadConfig>
+
+/**
+ * One plain line per wrong setting, for the start-up log. A block of validation text hides the
+ * one thing to fix (seen when a time zone was typed as American/Chicago).
+ */
+export function describeConfigError(err: unknown): string {
+  if (!(err instanceof z.ZodError)) return err instanceof Error ? err.message : String(err)
+  return err.issues
+    .map((i) => `${i.path.join('.') || 'Setting'} is wrong: ${i.message}. Fix it in .env.`)
+    .join('\n')
+}
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
   const e = envSchema.parse(env)

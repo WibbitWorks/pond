@@ -173,11 +173,7 @@ sudo systemctl daemon-reload && sudo mount -a && sudo chown 1000:1000 /mnt/pond-
 
 The last part must show your drive. Your backup folder is **`/mnt/pond-backups`**. Use that folder itself, **not a folder inside it**: it still exists when the drive is missing, so Pond can start. Pond keeps a marker file on the drive, and refuses to back up when it can't find it, instead of quietly filling the system drive.
 
-**Later, once Pond is running (step 6):** Pond may not see a drive that connects after it starts. If you plug the drive back in, or Pond says its marker is missing after a restart, run this. You don't need it now:
-
-```bash
-sudo mount -a && cd ~/pond/deploy && docker compose restart pond
-```
+If the drive is ever unplugged and plugged back in, see "Pond says the backup folder's marker is missing" under [If something goes wrong](#if-something-goes-wrong).
 
 **Test it** after step 8: restart the Pi and make a backup. Then run `sudo umount /mnt/pond-backups`, unplug the drive, restart Pond and try again. **The backup must fail with an error.** Always unmount before unplugging.
 
@@ -452,7 +448,8 @@ Logs include network addresses on your home network. Look them over before shari
 | Certificate warning | Step 7 on that device. On iPhone, check the full-trust switch |
 | A code from your authenticator is refused | Use the entry named for this Pond's address, and check the Pi's clock with `timedatectl` |
 | "Too many attempts" | Wait. The wait grows with repeated failures, up to 15 minutes |
-| Pond says the backup folder's marker is missing | Check the drive is connected, restart as in step 4, then select **Reconnect the folder** only if you're sure it's the right drive |
+| Pond says the backup folder's marker is missing | Pond may not see a drive that connects after it starts. Check the drive is connected, run `sudo mount -a && cd ~/pond/deploy && docker compose restart pond`, then select **Reconnect the folder** only if you're sure it's the right drive |
+| Pond keeps restarting | The log's last lines say which `.env` setting is wrong, such as a mistyped `POND_TIMEZONE` (`America/Chicago`, not `American/Chicago`). Fix it, then run `docker compose up -d` |
 
 ## What has been tried
 

@@ -10,7 +10,7 @@ import { BackupService } from './backup/service.js'
 import { BlockedAttempts } from './auth/blockedAttempts.js'
 import { LoginLimiter } from './auth/ratelimit.js'
 import { recordBlockedAttempts } from './audit.js'
-import { loadConfig } from './config.js'
+import { describeConfigError, loadConfig } from './config.js'
 import { createCrypto, loadOrCreateMasterKey } from './crypto/index.js'
 import { newId } from './db/ids.js'
 import { seedMissingCategories } from './ledger/service.js'
@@ -26,7 +26,13 @@ import { createGithubFetchLatest, UpdateChecker } from './updates/checker.js'
 import { createSqliteBackupDb } from './repos/backupDb.js'
 import { createDrizzleRepos } from './repos/drizzle.js'
 
-const config = loadConfig()
+let config: ReturnType<typeof loadConfig>
+try {
+  config = loadConfig()
+} catch (err) {
+  console.error(`Pond can't start.\n${describeConfigError(err)}`)
+  process.exit(1)
+}
 const log = createLogger(config.logLevel)
 
 const now = () => new Date()
