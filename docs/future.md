@@ -91,6 +91,18 @@ Noticed in the Pi trial: trusting the certificate on a phone means copying a fil
 ## Backups in their own area
 Noticed in the Pi trial: give backups their own place in the sidebar instead of a section inside Settings. Making, checking and restoring backups is something a person returns to, and its warnings would be easier to find.
 
+## Make rules from a transaction
+Noticed by the owner while using Pond: while looking at a transaction, offer "Make a rule from this", with the payee and other details already filled in, instead of building the rule from scratch on the Rules page.
+
+## Show where a transaction was moved to
+Noticed by the owner: when a rule or a split sends part of a transaction to another Space, the Space it came from shows nothing to say so. Show a link on the original transaction ("Moved to Business, Anthropic subscription") for anyone who may see it, and keep the other Space's name and details hidden from those who may not (`data-model.md`, cross-Space privacy).
+
+## Pick the account when splitting into another Space
+Noticed by the owner: an Anthropic subscription is paid from a personal account, and a rule moves it to the business Space because it's really a business expense. The payment correctly stays on the personal account where the money left, but the business side has no account to belong to. When part of a transaction goes to another Space, let the person pick which account in that Space it is added to (and let a rule do the same). Check first how the business side should read in reports, so the same money isn't counted twice. This note was written from a short description, so confirm what the business Space should show before building it.
+
+## Rules for one account or for all
+Noticed by the owner: a rule should be able to apply to one chosen account or to every account. The same payee can mean different things on different accounts, such as a subscription paid from a personal card that a rule sends to the business Space. Offer "All accounts" as the plain default, with a way to pick one account (or a few) when needed. Keep it simple by default: someone who never picks an account gets today's behavior.
+
 ## Other ideas
 - **Debt payoff planner** (snowball or avalanche) from loan and card balances plus interest rates.
 - **Cash-flow forecast** from recurring items.
