@@ -2,7 +2,7 @@
 
 This takes you from a blank drive to your first backup. It also covers updating, forgotten passwords and getting your data back after a failure.
 
-> **Pond is still in testing.** Releases are numbered `0.9.x`, and `1.0.0` isn't out yet, so use made-up data. Parts of this page haven't been tried on real hardware; [what has been tried](#what-has-been-tried) is listed at the end.
+> **Keep your own backups.** Pond holds your household's money records; make a backup and practise restoring it before you rely on it. Parts of this page haven't been tried on every kind of hardware; [what has been tried](#what-has-been-tried) is listed at the end.
 
 You'll type some commands. Where a command has `<something in angle brackets>`, replace it, brackets and all, with your own value. This page assumes your Pi is named `pond`.
 
@@ -103,7 +103,7 @@ Disconnect (`exit`) and connect again so the change takes effect.
 git clone https://github.com/WibbitWorks/pond.git ~/pond && cd ~/pond && git checkout "$(git tag --list '[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | grep -v -- - | head -1)" && cd deploy
 ```
 
-This downloads the setup files and switches to the newest release, so they match the Pond you install. (Test releases are named `0.9.x`. Until `1.0.0` exists, that is what you get.)
+This downloads the setup files and switches to the newest release, so they match the Pond you install.
 
 Check that the ports Pond uses are free:
 
@@ -129,7 +129,7 @@ Your backup folder is `/srv/pond-backups`. **These backups are lost if this driv
 
 ### A second USB drive (recommended)
 
-> **Not yet tried on a real Pi.** After setting it up, test it as described below.
+> After setting it up, test it as described below.
 
 Use a drive formatted as **ext4**. Drives sold for computers are usually exFAT or NTFS, which can't give the folder to user 1000. Note that **Macs and Windows computers normally can't read ext4**; [getting your data back](#get-your-data-back-after-a-failure) explains what to do.
 
@@ -192,7 +192,7 @@ cd ~/pond/deploy && cp -n .env.example .env && nano .env
 | `POND_ADDRESS` | `pond.local`, or the name of your Pi followed by `.local`. No `https://` and no port |
 | `POND_TIMEZONE` | Your time zone, such as `America/Chicago`. `timedatectl` shows the Pi's. It sets bank dates and backup times |
 | `POND_BACKUP_FOLDER` | The folder from step 4 |
-| `POND_VERSION` | While Pond is in testing, the exact release you downloaded in step 3, such as `0.9.0`. **The `1` already there doesn't work until `1.0.0` exists.** `git describe --tags` shows your release |
+| `POND_VERSION` | Leave it at `1`. It follows the newest 1.x release |
 
 Leave the other settings as they are. Save with Ctrl+O and Enter, then leave with Ctrl+X.
 
@@ -337,7 +337,7 @@ cosign verify \
 
 It must finish without an error. If it fails, don't update, and tell the project.
 
-4. While Pond is in testing, change `POND_VERSION` in `.env` to the version you checked out in step 2. Then download the new image and restart Pond:
+4. Download the new image and restart Pond. **If you installed a test release (`0.9.x`),** first change `POND_VERSION` in `.env` to `1`:
 
 ```bash
 cd ~/pond/deploy && docker compose pull && docker compose up -d
@@ -345,7 +345,7 @@ cd ~/pond/deploy && docker compose pull && docker compose up -d
 
 5. After a minute, check that `docker compose ps` shows `pond` as **healthy**, and sign in.
 
-`.env` has `POND_VERSION=1`, which follows the newest 1.x release: `docker compose pull` never moves you to a new major version by itself. Test releases (`0.9.x`) have no such shortcut, so `.env` must name the exact one. To turn off the daily "is there a newer release" check, set `POND_UPDATE_CHECK=false` in `.env`. That check sends only the name "Pond", but **GitHub sees your home's IP address.**
+`.env` has `POND_VERSION=1`, which follows the newest 1.x release: `docker compose pull` never moves you to a new major version by itself. To stay on one exact release, name it there instead, such as `1.0.0`. To turn off the daily "is there a newer release" check, set `POND_UPDATE_CHECK=false` in `.env`. That check sends only the name "Pond", but **GitHub sees your home's IP address.**
 
 **To build Pond from the source on the Pi instead** (for example to try an unreleased change), add `:compose.build.yml` to the `COMPOSE_FILE` line in `.env`, then use `docker compose up -d --build`.
 
@@ -456,8 +456,9 @@ Logs include network addresses on your home network. Look them over before shari
 
 ## What has been tried
 
-As of 2026-11-28, by one person with made-up data on a Raspberry Pi with 8 GB of memory, following instructions given step by step rather than this page (details in [`ship-design.md`](ship-design.md)):
+As of 2026-12-16, by one person with made-up data on a Raspberry Pi with 8 GB of memory, using the published test releases `0.9.0` to `0.9.3` (details in [`pi-trial.md`](pi-trial.md)):
 
-- **Worked:** installing from source on a Pi that already had Docker and Git; HTTPS; exporting the certificate and copying it to a Mac; updates, including two that changed the database; a backup to a folder on the system drive; restoring on the same Pi; restarting the Pi.
-- **Commands checked on a Mac, not a Pi:** a fresh download from GitHub, then starting Pond, exporting and checking the certificate, updating (with nothing new to download), resetting a password, restoring a backup onto an empty copy, and erasing. Settings were edited by a script, account and backup steps were done by script rather than on screen, ports were closed to other devices, and no certificate was added to the computer's trusted list.
-- **Not yet tried:** installing a published release on a Pi (the tries above built from source); this page from start to finish on a Pi; setting up a new Pi; the Docker installation steps; a USB backup drive; restoring onto a new Pi; recording whether a browser accepts the certificate without a warning; trusting it on Windows, iPhone, iPad, Android or Firefox; a 4 GB Pi; using an IP address or another port on a Pi.
+- **Worked:** installing from this page on a Pi that already had Docker and Git; HTTPS without a warning on a Mac and an iPhone; a second USB drive, including unplugging it and restarting without it; backup and restore, including onto an emptied Pond; updating between releases; cutting the power while idle, during a backup and during a restore; importing 20,000 rows.
+- **Not yet tried:** a brand-new Pi, including installing Docker on it; restoring onto a different Pi; a 4 GB Pi; trusting the certificate on Windows, iPad, Android or Firefox; using an IP address or another port; checking the image's signature by hand; the update notice.
+
+Bank sync has been used with real accounts for a while, outside these tests, without reaching SimpleFIN's request limits.

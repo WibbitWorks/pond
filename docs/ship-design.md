@@ -1,6 +1,6 @@
 # Ship (M9): design
 
-**Status: approved 2026-11-26. M9a is built (the root `LICENSE`, the unmodified AGPL-3.0 text, was added 2026-12-09). M9b is built, and `0.9.0` was published as a test release on 2026-12-09** (see "Built so far"). The amendment at the end (ports, no runner, HTTPS, certificates and the development setup) is approved too. Where it differs from the text above it, the amendment wins.
+**Status: approved 2026-11-26. M9a is built (the root `LICENSE`, the unmodified AGPL-3.0 text, was added 2026-12-09). M9b is built. `0.9.0` to `0.9.3` were test releases, tried on a real Pi, and `1.0.0` followed on 2026-12-16** (see "Results on the test releases"). The amendment at the end (ports, no runner, HTTPS, certificates and the development setup) is approved too. Where it differs from the text above it, the amendment wins.
 
 The goal: someone with a Raspberry Pi can install Pond by following one page, use it over `https` at home, and update it with one command without losing data.
 
@@ -41,7 +41,7 @@ Third-party notices are in the image (2026-12-04): `/app/licenses/`. The root `L
 - **Compose** pulls `ghcr.io/wibbitworks/pond:${POND_VERSION:-1}`; `compose.build.yml` builds from source instead.
 - **Owner name (decision 6): `ghcr.io/wibbitworks/pond`, confirmed by the owner 2026-12-09.** It is built into the compose file, the workflow and the update check. GitHub makes a first-published package private: it must be made public in the package's settings after the first release.
 - **First release (2026-12-09):** the workflow ran from the `0.9.0` tag and every job passed, including publishing and signing.
-- **Not done:** the real-Pi checklist below.
+- **The real-Pi checklist** below was run on 2026-12-16.
 
 ## Where things stood before M9a
 
@@ -169,7 +169,16 @@ These can't be proved on a Mac. Each gets a recorded result.
 9. Update from one `0.9` release to the next.
 10. A security review of the whole app against `security.md`, fixing or documenting each difference.
 
-### Results so far (2026-11-27)
+### Results on the test releases (2026-12-16)
+
+The full table is in `pi-trial.md`. One person, made-up data, an 8 GB Pi that already had Docker and Git.
+
+- **Passed:** items 1 (not a fresh Pi), 2 (a Mac and an iPhone), 3 (slowest health response 2.9 s, highest server memory about 410 MB with 5,000 transactions), 4 (onto an emptied Pond, not a different Pi), 5 and 9.
+- **Item 8, power cuts:** the first cut during a restore left Pond restarting over and over, because restored files weren't flushed to disk. Fixed in `0.9.2` and passed, as did cuts while idle and during a backup.
+- **A 20,000-row import** stopped Pond answering for minutes, and the transaction list was then very slow. Fixed in `0.9.1` and `0.9.3`.
+- **Accepted without testing:** a 4 GB Pi, on the strength of the memory figure.
+
+### First results, from source (2026-11-27)
 
 The test Pi described in the amendment below, with **made-up data and very little of it.** Pond was built from source, following step-by-step instructions given as it went, **not an install page.** One person, one run of each.
 
