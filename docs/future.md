@@ -88,6 +88,12 @@ Noticed in the Pi trial: trusting the certificate on a phone means copying a fil
 ## Say why there's no last backup after a restore
 Noticed in the Pi trial: a restore clears the "last saved" times on purpose, so the screen says "Never" while older backups sit on the drive. Say "None since you restored" instead.
 
+## Install guide, step 4: show only `sudo mount -a`
+Noticed by the owner: the "once Pond is running" command in step 4 restarts Pond, which isn't ready at that point of a first install. Show only `sudo mount -a` there, and keep the restart where someone with a running Pond will look for it, such as "If something goes wrong".
+
+## Catch a mistyped time zone before Pond starts
+Noticed after release: `American/Chicago` instead of `America/Chicago` left Pond restarting over and over. `docker compose config -q` passes, and the reason is only in the log, as a block of error text. Check the time zone before starting, and say in one plain line what's wrong and how to fix it. The install guide could also fill it in from `timedatectl show -p Timezone --value` instead of having it typed.
+
 ## Backups in their own area
 Noticed in the Pi trial: give backups their own place in the sidebar instead of a section inside Settings. Making, checking and restoring backups is something a person returns to, and its warnings would be easier to find.
 
