@@ -183,8 +183,8 @@ async function backUp(destination: 'download' | 'folder') {
     <v-card border flat class="mb-3">
       <v-card-title class="text-subtitle-1">Back up now</v-card-title>
       <v-card-text>
-        <div>Last saved to the folder: {{ when(view.lastFolderBackupAt) }}</div>
-        <div>Last download: {{ when(view.lastDownloadAt) }}</div>
+        <div>Last saved to the folder: {{ when(view.lastFolderBackupAt, view.restoredAt) }}</div>
+        <div>Last download: {{ when(view.lastDownloadAt, view.restoredAt) }}</div>
       </v-card-text>
       <v-card-actions class="flex-wrap">
         <v-btn

@@ -36,6 +36,8 @@ export interface BackupStatus {
   since?: { folder?: string }
   /** The schedule counts from here: when it was turned on, or last ran. */
   scheduleRanAt?: string
+  /** When a restore last replaced this install's data, so the screen can say why nothing is saved. */
+  restoredAt?: string
 }
 
 const get = <T>(repo: SettingsRepo, key: string, fallback: T): T =>
@@ -66,5 +68,5 @@ export const readPassphraseEnc = (repo: SettingsRepo): string | null =>
  */
 export function resetStatusAfterRestore(repo: SettingsRepo, now: Date): void {
   const at = now.toISOString()
-  repo.set('global', '', KEYS.status, { scheduleRanAt: at, since: { folder: at } })
+  repo.set('global', '', KEYS.status, { scheduleRanAt: at, since: { folder: at }, restoredAt: at })
 }

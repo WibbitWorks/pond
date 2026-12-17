@@ -107,6 +107,7 @@ export class BackupService {
       },
       lastFolderBackupAt: status.folderSuccessAt ?? null,
       lastDownloadAt: status.downloadSuccessAt ?? null,
+      restoredAt: status.restoredAt ?? null,
       running: this.running,
       restorePending: this.d.lock.restorePending,
       warnings: this.warnings(),

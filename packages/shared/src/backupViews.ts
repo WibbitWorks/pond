@@ -29,6 +29,8 @@ export interface BackupView {
   }
   lastFolderBackupAt: string | null
   lastDownloadAt: string | null
+  /** When a restore last replaced this install's data; null if none has. */
+  restoredAt: string | null
   running: boolean
   restorePending: boolean
   warnings: BackupWarning[]
