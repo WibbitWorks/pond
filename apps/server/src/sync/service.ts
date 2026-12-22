@@ -4,6 +4,7 @@ import type { Crypto } from '../crypto/index.js'
 import {
   LedgerError,
   announceTransaction,
+  autoLinkTransfers,
   dropTransferLink,
   type Actor,
   type Deps,
@@ -353,6 +354,11 @@ function applyAccount(
     if (carryFrom) {
       const link = d.repos.transfers.findByTransaction(carryFrom.txn.id)
       if (link) d.repos.transfers.delete(link.id)
+      for (const p of d.repos.transfers.listDismissed()) {
+        const move = (side: string) => (side === carryFrom.txn.id ? id : side)
+        if (p.fromTransactionId === carryFrom.txn.id || p.toTransactionId === carryFrom.txn.id)
+          d.repos.transfers.dismiss(move(p.fromTransactionId), move(p.toTransactionId))
+      }
       d.repos.transactions.update(carryFrom.txn.id, { status: 'removed', supersededBy: id })
       s.carriedOver++
     } else {
@@ -529,6 +535,8 @@ export async function syncConnection(
   }
 
   s.warnings.push(...result.messages.map((m) => m.msg))
+  // Once every account is in, so both sides of a transfer are there to be matched.
+  for (const spaceId of syncedSpaces) autoLinkTransfers(d, spaceId)
   for (const spaceId of syncedSpaces) d.events?.emit({ type: 'sync.completed', spaceId })
   const authProblem = result.messages.some((m) => /^(gen|con)\.auth/.test(m.code))
   d.repos.connections.update(conn.id, {

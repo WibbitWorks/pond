@@ -882,6 +882,42 @@ export function repoContract(label: string, make: () => Repos): void {
     }
 
     /**
+     * Function: transfers.dismiss, listDismissed, undismiss
+     * Inputs:   "out"/"in" dismissed twice; an unknown transaction; then undismissed
+     * Expected: stored once; MissingParentError for the unknown one; gone after undismiss
+     */
+    it('remembers dismissed pairs once each', () => {
+      const r = withTwoTxns()
+      r.transfers.dismiss('out', 'in')
+      r.transfers.dismiss('out', 'in')
+      expect(r.transfers.listDismissed()).toEqual([
+        { fromTransactionId: 'out', toTransactionId: 'in' },
+      ])
+      expect(() => r.transfers.dismiss('ghost', 'in')).toThrow(MissingParentError)
+      r.transfers.undismiss('out', 'in')
+      expect(r.transfers.listDismissed()).toEqual([])
+    })
+
+    /**
+     * Function: transactions.listUnlinked(spaceIds)
+     * Inputs:   "out" in S1 linked to "in"; "other" in S2 unlinked
+     * Expected: only unlinked ones on the named Spaces' accounts; nothing for no Spaces
+     */
+    it('lists unlinked transactions of the named Spaces', () => {
+      const r = withTwoTxns()
+      const ids = (spaces: string[]) => r.transactions.listUnlinked(spaces).map((x) => x.txn.id)
+      r.transfers.create({
+        id: 'l1',
+        fromTransactionId: 'out',
+        toTransactionId: 'in',
+        createdBy: 'user',
+      })
+      expect(ids(['S1', 'S2'])).toEqual(['other'])
+      expect(ids(['S1'])).toEqual([])
+      expect(ids([])).toEqual([])
+    })
+
+    /**
      * Function: transfers.create, findByTransaction, delete
      * Inputs:   a link from "out" to "in"; look it up from each side; then delete it
      * Expected: found from both transactions with createdBy "user"; gone after delete

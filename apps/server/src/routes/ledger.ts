@@ -203,6 +203,25 @@ export function registerLedgerRoutes(
     }),
   )
 
+  sp.post(
+    '/transfers/find',
+    'editor',
+    run((req, res) => {
+      res.json(ledger.findTransfers(deps, actor(req), space(req)))
+    }),
+  )
+
+  sp.post(
+    '/transfers/dismiss',
+    'editor',
+    validateBody(linkTransferSchema),
+    run((req, res) => {
+      const b = req.body as { transactionId: string; otherTransactionId: string }
+      ledger.dismissTransfer(deps, actor(req), space(req), b.transactionId, b.otherTransactionId)
+      res.json({ ok: true })
+    }),
+  )
+
   sp.delete(
     '/transfers/:transactionId',
     'editor',

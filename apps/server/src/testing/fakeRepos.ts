@@ -17,6 +17,7 @@ import {
   type TransactionRecord,
   type TransactionWithSplits,
   type TransferLinkRecord,
+  type DismissedPair,
   type AuditRecord,
   type RecoveryCodeRecord,
   type Repos,
@@ -56,6 +57,7 @@ export function createFakeRepos(now: () => Date = () => new Date(), schemaVersio
   const txns = new Map<string, TransactionRecord>()
   const splitRows = new Map<string, SplitRecord>()
   const links = new Map<string, TransferLinkRecord>()
+  const dismissed = new Map<string, DismissedPair>()
   const key = (s: string, u: string) => `${s}|${u}`
   const byName =
     <T>(f: (x: T) => string) =>
@@ -531,6 +533,22 @@ export function createFakeRepos(now: () => Date = () => new Date(), schemaVersio
           .map(withSplits),
       countForAccount: (accountId) =>
         [...txns.values()].filter((t) => t.accountId === accountId).length,
+      listUnlinked: (spaceIds) =>
+        [...txns.values()]
+          .filter((t) => {
+            const space = accounts.get(t.accountId)!.primarySpaceId
+            return (
+              t.status === 'active' &&
+              space !== null &&
+              spaceIds.includes(space) &&
+              ![...links.values()].some(
+                (l) => l.fromTransactionId === t.id || l.toTransactionId === t.id,
+              )
+            )
+          })
+          .sort((a, b) => (a.date === b.date ? (a.id < b.id ? -1 : 1) : a.date < b.date ? -1 : 1))
+          .map(withSplits)
+          .map(({ txn, account }) => ({ txn, account })),
       findOppositeCandidates: (q) =>
         [...txns.values()]
           .filter((t) => {
@@ -559,6 +577,17 @@ export function createFakeRepos(now: () => Date = () => new Date(), schemaVersio
     },
 
     transfers: {
+      dismiss(fromTransactionId, toTransactionId) {
+        if (!txns.has(fromTransactionId) || !txns.has(toTransactionId)) {
+          throw new MissingParentError('unknown transaction')
+        }
+        dismissed.set(`${fromTransactionId}|${toTransactionId}`, {
+          fromTransactionId,
+          toTransactionId,
+        })
+      },
+      undismiss: (from, to) => void dismissed.delete(`${from}|${to}`),
+      listDismissed: () => [...dismissed.values()].map((p) => ({ ...p })),
       create(l) {
         if (!txns.has(l.fromTransactionId) || !txns.has(l.toTransactionId)) {
           throw new MissingParentError('unknown transaction')

@@ -17,7 +17,12 @@ import {
   type Actor,
   type Deps,
 } from '../ledger/service.js'
-import { checkTransferPair, orientTransfer } from '../ledger/transfers.js'
+import {
+  TRANSFER_WINDOW_DAYS,
+  checkTransferPair,
+  orientTransfer,
+  pairKey,
+} from '../ledger/transfers.js'
 import { viewTransaction } from '../ledger/visibility.js'
 import type { NewSplit, RuleRecord, TransactionWithSplits } from '../repos/types.js'
 import { evaluateRules, ruleMatches, type RuleInput } from './engine.js'
@@ -32,7 +37,6 @@ import { evaluateRules, ruleMatches, type RuleInput } from './engine.js'
 const DAY = 86_400_000
 const shift = (d: string, days: number) =>
   new Date(Date.parse(`${d}T00:00:00Z`) + days * DAY).toISOString().slice(0, 10)
-const TRANSFER_WINDOW_DAYS = 5
 
 export const ruleView = (r: RuleRecord): RuleView => ({
   id: r.id,
@@ -225,6 +229,9 @@ function tryAutoLink(
   ruleId: string | undefined,
 ): string | undefined {
   if (d.repos.transfers.findByTransaction(found.txn.id)) return
+  const dismissed = new Set(
+    d.repos.transfers.listDismissed().map((p) => pairKey(p.fromTransactionId, p.toTransactionId)),
+  )
   const candidates = d.repos.transactions
     .findOppositeCandidates({
       amountCents: -found.txn.amountCents,
@@ -244,6 +251,7 @@ function tryAutoLink(
   const b = { txn: other.txn, account: other.account }
   if (checkTransferPair(a, b)) return
   const { from, to } = orientTransfer(a, b)
+  if (dismissed.has(pairKey(from.txn.id, to.txn.id))) return // a person said no
   d.repos.transfers.create({
     id: d.newId(),
     fromTransactionId: from.txn.id,

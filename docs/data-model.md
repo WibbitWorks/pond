@@ -56,8 +56,11 @@
 - New business and personal Spaces get a starter list of category names, with no tax lines (a business's tax forms depend on what kind of business it is; see `business-pad-design.md`). People can add tax lines themselves.
 
 **transfer_links**: `id`, `from_transaction_id`, `to_transaction_id`, `created_by` (user | rule | auto)
+
+**transfer_dismissals**: `from_transaction_id`, `to_transaction_id` (primary key together), `created_at`. Pairs a person unlinked or marked "Not a transfer"; neither rules nor the finder link them again. Linking one by hand removes the row.
 - Linked transactions count as transfers in reports, not as spending or income.
 - Linking (by hand or by rule) gives each side its Space's Transfer category. Unlinking, deleting one side, or a bank removing it leaves the other uncategorized. A transaction divided into several splits keeps its categories, as does a split in a Space the actor can't edit.
+- **Finding transfers** runs after a bank sync or CSV import, and from "Find transfers" on the Transactions screen. A possible pair is two accounts, the same currency, exactly opposite amounts, dates within 5 days. It is linked without asking only when it is the only possible match for both sides, one description or payee says "transfer", both accounts are in the same Space, neither side is pending, and each side is one split with no category or a Transfer one. The button lists the other pairs, including ones that reach into another Space the person can edit.
 
 > **Built in M4:** `rules` (with `created_by`, the person whose permissions limit "move to Space" and "link as transfer" when the rule runs, and structured JSON `conditions` / `actions` validated by `packages/shared/src/rules.ts`), `import_batches`, and `transactions.import_batch_id`. v1 reviews CSV rows in the browser before saving, so batches are written once, with status `done`; `pending` and `review` are reserved for a future stored-upload flow.
 

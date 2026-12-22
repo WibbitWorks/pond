@@ -379,6 +379,21 @@ export const transferLinks = sqliteTable(
   ],
 )
 
+/** Pairs a person unlinked or said aren't a transfer, so they aren't linked or offered again. */
+export const transferDismissals = sqliteTable(
+  'transfer_dismissals',
+  {
+    fromTransactionId: text('from_transaction_id')
+      .notNull()
+      .references(() => transactions.id),
+    toTransactionId: text('to_transaction_id')
+      .notNull()
+      .references(() => transactions.id),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.fromTransactionId, t.toTransactionId] })],
+)
+
 // ---------- LilyPad host (M5a) ----------
 // A pad's own tables (lp_<padId>_*) are created by the host from the pad's migrations and are not
 // described here. These tables record what is installed and enabled.

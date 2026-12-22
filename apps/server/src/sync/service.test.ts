@@ -562,6 +562,36 @@ describe('syncConnection: pending reconciliation (step 5)', () => {
   })
 })
 
+describe('syncConnection: transfers', () => {
+  /**
+   * Inputs:   two bank accounts in HOME report -5000 "TRANSFER OUT" and +5000 the same day
+   * Expected: after one sync they are linked, even though one account is read before the other
+   */
+  it('links both sides once every account is in', async () => {
+    const w = makeSyncWorld()
+    const report = (withTxns: boolean) => [
+      checking(
+        withTxns ? [sfTxn({ id: 'O1', amountCents: -5000, description: 'TRANSFER OUT' })] : [],
+      ),
+      sfAccount({
+        id: 'ACT-2',
+        name: 'Savings',
+        transactions: withTxns
+          ? [sfTxn({ id: 'I1', amountCents: 5000, description: 'TRANSFER IN' })]
+          : [],
+      }),
+    ]
+    w.bank.returns(report(false))
+    const id = await w.connect(report(false))
+    const first = w.assign(id, 'ACT-1', 'HOME')
+    w.assign(id, 'ACT-2', 'HOME')
+    w.bank.returns(report(true))
+    await syncConnection(w.deps, id)
+    const out = w.repos.transactions.findByExternalId(first, 'O1')!.txn.id
+    expect(w.repos.transfers.findByTransaction(out)).toMatchObject({ createdBy: 'auto' })
+  })
+})
+
 describe('syncConnection: errors, limits and safety (step 7)', () => {
   /**
    * Function: syncConnection(...) (bank rejects our access)

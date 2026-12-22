@@ -375,6 +375,16 @@ describe('applyRulesToTransaction: link as transfer', () => {
     )
   })
   /**
+   * Inputs:   the matching pair was turned down by a person earlier
+   * Expected: the rule does not link it again
+   */
+  it('will not link a pair a person turned down', () => {
+    const { w, out } = setup()
+    const inn = newTxn(w, 'DEPOSIT', 50000, IDS.SAVINGS)
+    w.repos.transfers.dismiss(out, inn)
+    expect(applyRulesToTransaction(w.deps, out).linkedTransfer).toBe(false)
+  })
+  /**
    * Inputs:   two possible +50000 matches; and none
    * Expected: no link either way (ambiguous or missing: left for a person)
    */

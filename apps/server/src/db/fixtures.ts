@@ -301,4 +301,23 @@ export const SCHEMA_FIXTURES: SchemaFixture[] = [
       if (row.meta !== '{"ip":"10.0.0.1","count":3}') throw new Error(`entry changed: ${row.meta}`)
     },
   },
+  {
+    version: 9,
+    description: 'Find transfers: dismissed pairs',
+    seed(db) {
+      db.exec(`
+        INSERT INTO accounts (id, name, type, currency, is_manual)
+          VALUES ('a9', 'Checking', 'checking', 'USD', 1);
+        INSERT INTO transactions (id, account_id, source, date, amount_cents, description_raw)
+          VALUES ('t9o', 'a9', 'manual', '2030-01-01', -500, 'out'),
+                 ('t9i', 'a9', 'manual', '2030-01-01', 500, 'in');
+        INSERT INTO transfer_dismissals (from_transaction_id, to_transaction_id)
+          VALUES ('t9o', 't9i');
+      `)
+    },
+    verify(db) {
+      const row = one<{ n: number }>(db, 'SELECT count(*) AS n FROM transfer_dismissals')
+      if (row.n !== 1) throw new Error(`dismissed pairs lost: ${row.n}`)
+    },
+  },
 ]

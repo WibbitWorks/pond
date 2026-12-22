@@ -38,6 +38,7 @@ import {
   spaces,
   splits as splitsTable,
   transactions,
+  transferDismissals,
   transferLinks,
   users,
 } from '../db/schema.js'
@@ -1010,6 +1011,31 @@ export function createDrizzleRepos(
           },
         }))
       },
+      listUnlinked(spaceIds) {
+        if (spaceIds.length === 0) return []
+        const rows = db
+          .select({ t: transactions, a: accounts })
+          .from(transactions)
+          .innerJoin(accounts, eq(accounts.id, transactions.accountId))
+          .where(
+            and(
+              eq(transactions.status, 'active'),
+              inArray(accounts.primarySpaceId, spaceIds),
+              sql`not exists (select 1 from transfer_links l where l.from_transaction_id = ${transactions.id} or l.to_transaction_id = ${transactions.id})`,
+            ),
+          )
+          .orderBy(asc(transactions.date), asc(transactions.id))
+          .all()
+        return rows.map((r) => ({
+          txn: toTxn(r.t),
+          account: {
+            id: r.a.id,
+            name: r.a.name,
+            primarySpaceId: r.a.primarySpaceId,
+            currency: r.a.currency,
+          },
+        }))
+      },
       findInvariantViolations() {
         const rows = db
           .select({
@@ -1057,6 +1083,33 @@ export function createDrizzleRepos(
         )
       },
       delete: (id) => void db.delete(transferLinks).where(eq(transferLinks.id, id)).run(),
+      dismiss: (fromTransactionId, toTransactionId) =>
+        mapWrite(
+          () =>
+            void db
+              .insert(transferDismissals)
+              .values({ fromTransactionId, toTransactionId, createdAt: iso() })
+              .onConflictDoNothing()
+              .run(),
+        ),
+      undismiss: (fromTransactionId, toTransactionId) =>
+        void db
+          .delete(transferDismissals)
+          .where(
+            and(
+              eq(transferDismissals.fromTransactionId, fromTransactionId),
+              eq(transferDismissals.toTransactionId, toTransactionId),
+            ),
+          )
+          .run(),
+      listDismissed: () =>
+        db
+          .select({
+            fromTransactionId: transferDismissals.fromTransactionId,
+            toTransactionId: transferDismissals.toTransactionId,
+          })
+          .from(transferDismissals)
+          .all(),
     },
 
     pads: {
