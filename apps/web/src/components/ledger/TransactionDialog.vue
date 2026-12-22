@@ -1,5 +1,11 @@
 <script setup lang="ts">
-import type { AccountView, CategoryView, FullTransactionView } from '@pond/shared'
+import type {
+  AccountView,
+  CategoryView,
+  FullTransactionView,
+  RuleView,
+  TransactionView,
+} from '@pond/shared'
 import { sumCents } from '@pond/shared'
 import { computed, ref, watch } from 'vue'
 import { api } from '../../api'
@@ -12,6 +18,7 @@ import { usePadsStore } from '../../stores/pads'
 import LinkTransferDialog from './LinkTransferDialog.vue'
 import RuleDialog from '../rules/RuleDialog.vue'
 import { ruleDraft, type RuleDraft } from '../rules/ruleDraft'
+import { applyRuleToForm, type FormSplit } from '../rules/applyRule'
 
 /**
  * Add or edit a manual transaction. Amounts are typed as positive numbers with a Money out /
@@ -31,12 +38,7 @@ const spacesStore = useSpacesStore()
 const pads = usePadsStore()
 const { busy, error, run } = useAction()
 
-interface SplitRow {
-  spaceId: string
-  categoryId: string | null
-  cents: number | null
-  memo: string
-}
+type SplitRow = FormSplit
 const today = () => new Date().toISOString().slice(0, 10)
 const blank = () => ({
   accountId: '' as string,
@@ -50,6 +52,7 @@ const blank = () => ({
   cents: null as number | null,
   splitMode: false,
   simpleCategory: null as string | null,
+  simpleReimbursable: false,
   rows: [] as SplitRow[],
 })
 const form = ref(blank())
@@ -121,11 +124,13 @@ watch(open, async (isOpen) => {
     cents: Math.abs(t.amountCents),
     splitMode: !simple,
     simpleCategory: simple ? t.splits[0]!.categoryId : null,
+    simpleReimbursable: simple ? t.splits[0]!.reimbursable : false,
     rows: t.splits.map((s) => ({
       spaceId: s.spaceId,
       categoryId: s.categoryId,
       cents: Math.abs(s.amountCents),
       memo: s.memo ?? '',
+      reimbursable: s.reimbursable,
     })),
   }
   for (const r of form.value.rows) await categoriesFor(r.spaceId)
@@ -139,8 +144,14 @@ async function startSplit() {
   const f = form.value
   f.splitMode = true
   f.rows = [
-    { spaceId: activeId.value, categoryId: f.simpleCategory, cents: f.cents, memo: '' },
-    { spaceId: activeId.value, categoryId: null, cents: null, memo: '' },
+    {
+      spaceId: activeId.value,
+      categoryId: f.simpleCategory,
+      cents: f.cents,
+      memo: '',
+      reimbursable: f.simpleReimbursable,
+    },
+    { spaceId: activeId.value, categoryId: null, cents: null, memo: '', reimbursable: false },
   ]
   // Start the second row with what's left so the user only has to adjust.
   f.rows[0]!.cents = f.cents
@@ -155,6 +166,7 @@ function addRow() {
     categoryId: null,
     cents: remaining.value && remaining.value > 0 ? remaining.value : null,
     memo: '',
+    reimbursable: false,
   })
 }
 async function onRowSpace(row: SplitRow) {
@@ -182,8 +194,16 @@ async function save() {
         categoryId: r.categoryId,
         amountCents: sign.value * r.cents!,
         memo: r.memo || null,
+        reimbursable: r.reimbursable,
       }))
-    : [{ spaceId: activeId.value, categoryId: f.simpleCategory, amountCents: signed }]
+    : [
+        {
+          spaceId: activeId.value,
+          categoryId: f.simpleCategory,
+          amountCents: signed,
+          reimbursable: f.simpleReimbursable,
+        },
+      ]
   const done = await run(async () => {
     if (props.transaction) {
       await space.patch(`/transactions/${props.transaction.id}`, {
@@ -246,9 +266,29 @@ function makeRule() {
   ruleOpen.value = true
 }
 
-/** Applying the rule changes other rows, so the list behind has to reload. */
-function onRuleSaved() {
+/**
+ * A saved rule also fills in this form, so pressing Save keeps what it does. Called again, with
+ * no rule, after it has been applied to existing transactions.
+ */
+async function onRuleSaved(rule?: RuleView) {
   ruleSaved.value = true
+  if (rule?.enabled) {
+    form.value = { ...form.value, ...applyRuleToForm(form.value, rule.actions, activeId.value) }
+    for (const r of form.value.rows) await categoriesFor(r.spaceId)
+  } else if (!rule) {
+    // It may have linked this one as a transfer, which the form has to reflect too.
+    const id = props.transaction!.id
+    const now = await run(() =>
+      space.get<{ transaction: TransactionView; transfer: { id: string } | null }>(
+        `/transactions/${id}`,
+      ),
+    )
+    transfer.value = now?.transfer ?? null
+    if (now?.transfer && !form.value.splitMode) {
+      form.value.simpleCategory = now.transaction.splits[0]!.categoryId
+    }
+  }
+  // Applying the rule changes other rows, so the list behind has to reload.
   emit('saved')
 }
 
@@ -406,7 +446,7 @@ const money = (cents: number) => ({ cents })
         >Make a rule from this…</v-btn
       >
       <p v-if="ruleSaved" class="text-body-2 text-medium-emphasis mt-1" role="status">
-        Rule saved.
+        Rule saved. Press Save to keep its changes on this transaction.
       </p>
     </div>
 
@@ -436,6 +476,7 @@ const money = (cents: number) => ({ cents })
     v-model="ruleOpen"
     :rule="null"
     :draft="draft"
+    :except-id="transaction.id"
     :accounts="accounts"
     :categories="categories"
     @saved="onRuleSaved"

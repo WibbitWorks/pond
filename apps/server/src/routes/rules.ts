@@ -24,6 +24,10 @@ export function registerRuleRoutes(
   const actor = (req: Request) => ({ id: req.auth!.user.id, isAdmin: req.auth!.user.isAdmin })
   const space = (req: Request) => req.space!.id
 
+  /** `?except=` names a transaction to leave alone. */
+  const except = (req: Request) =>
+    typeof req.query.except === 'string' ? req.query.except : undefined
+
   sp.get(
     '/rules',
     'viewer',
@@ -62,7 +66,9 @@ export function registerRuleRoutes(
     '/rules/:ruleId/existing',
     'editor',
     run((req, res) => {
-      res.json({ count: countExistingForRule(deps, space(req), String(req.params.ruleId)) })
+      res.json({
+        count: countExistingForRule(deps, space(req), String(req.params.ruleId), except(req)),
+      })
     }),
   )
 
@@ -70,7 +76,9 @@ export function registerRuleRoutes(
     '/rules/:ruleId/run',
     'editor',
     run((req, res) => {
-      res.json({ summary: runRuleOnExisting(deps, space(req), String(req.params.ruleId)) })
+      res.json({
+        summary: runRuleOnExisting(deps, space(req), String(req.params.ruleId), except(req)),
+      })
     }),
   )
 
