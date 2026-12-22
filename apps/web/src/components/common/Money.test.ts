@@ -31,6 +31,21 @@ describe('<MoneyAmount cents currency />', () => {
   })
 
   /**
+   * Function: MoneyAmount (trend)
+   * Inputs:   cents = -500 and cents = 500, each with trend; the same amounts without it
+   * Expected: with trend a negative shows a down arrow (bottom-left) and a positive an up arrow
+   *           (top-right); without it the arrows keep their meaning of leaving and arriving
+   */
+  it('points a difference down when negative and up when positive', () => {
+    const icon = (cents: number, trend: boolean) =>
+      mountWithVuetify(MoneyAmount, { props: { cents, trend } }).find('.v-icon').classes()
+    expect(icon(-500, true)).toContain('mdi-arrow-bottom-left')
+    expect(icon(500, true)).toContain('mdi-arrow-top-right')
+    expect(icon(-500, false)).toContain('mdi-arrow-top-right')
+    expect(icon(500, false)).toContain('mdi-arrow-bottom-left')
+  })
+
+  /**
    * Function: MoneyAmount (zero, plain)
    * Inputs:   cents = 0; cents = -500 with plain; cents = 250000 with plain (a balance)
    * Expected: zero has no colour class; plain removes colour and the icon, keeps the minus sign

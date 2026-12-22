@@ -62,7 +62,7 @@ watch([span, space.spaceId], load)
         <div>
           <div class="text-medium-emphasis text-body-2">Difference</div>
           <div class="text-h6">
-            <MoneyAmount :cents="report.totals.netCents" :currency="space.currency.value" />
+            <MoneyAmount :cents="report.totals.netCents" :currency="space.currency.value" trend />
           </div>
         </div>
       </div>
@@ -82,7 +82,7 @@ watch([span, space.spaceId], load)
             <td class="text-right">{{ money(m.inCents) }}</td>
             <td class="text-right">{{ money(m.outCents) }}</td>
             <td class="text-right">
-              <MoneyAmount :cents="m.netCents" :currency="space.currency.value" />
+              <MoneyAmount :cents="m.netCents" :currency="space.currency.value" trend />
             </td>
           </tr>
         </tbody>

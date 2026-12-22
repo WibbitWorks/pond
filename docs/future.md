@@ -103,6 +103,47 @@ Noticed by the owner: an Anthropic subscription is paid from a personal account,
 ## Rules for one account or for all
 Noticed by the owner: a rule should be able to apply to one chosen account or to every account. The same payee can mean different things on different accounts, such as a subscription paid from a personal card that a rule sends to the business Space. Offer "All accounts" as the plain default, with a way to pick one account (or a few) when needed. Keep it simple by default: someone who never picks an account gets today's behavior.
 
+## "And" and "or" in a rule's conditions
+Noticed by the owner: a rule's conditions should be able to say "and" or "or", such as payee contains A or B, or payee contains A and the amount is over a limit. Keep it simple by default: a rule with one condition, or conditions that all must match, works as it does today, and "or" is something a person adds only when they need it.
+
+## Linking a transfer sets the category to Transfer
+Noticed by the owner: when two transactions are linked as a transfer, their category should change to Transfer by itself, so nobody has to do it by hand and transfers stay out of spending reports. Decide what happens when someone unlinks them (put back the earlier category, or leave it) and when a category was set on purpose.
+
+## Category box: search, alphabetical order, and Money In or Out
+Noticed by the owner while picking a category:
+- **Typing should search.** Today typing selects the first item in the list. It should narrow the list to categories that match what was typed.
+- **Alphabetical order.** The list isn't in alphabetical order.
+- **Only categories that fit the transaction.** The list isn't limited to Money In or Money Out, so an expense can be given the category Paycheck. Categories already have a kind (income, expense or transfer, in `data-model.md`), so the picker can use it: money out of an account offers expense categories, money in offers income ones, and Transfer stays available for both. Don't make it strict: a refund is money in under an expense category (reports rely on that, so a refund lowers spending), so expense categories must stay available for money in. Decide whether income categories should be hidden for money out only, and what to do with a split that changes direction.
+
+## Net worth: leave out archived accounts that are empty
+Noticed by the owner: the "Accounts counted" list on the net worth report shows accounts that were archived and have no balance ("No balance yet"). You're right that they only add clutter, and `data-model.md` already says an archived account counts only until the day it was archived. Hide an archived account from that list when it has no balance (and never counted toward net worth). Keep one that has history, since it still explains earlier months, perhaps in a collapsed "Archived accounts" part.
+
+## Delete an account that has nothing in it
+Noticed by the owner: after setting up accounts by hand and then connecting SimpleFIN, Pond made new accounts instead of letting the person attach the bank's accounts to the ones they'd made. The only way to tidy up was to archive the empty ones, which still leave traces in lists. Two ideas, the first being more important:
+- **Attach a bank account to an existing one.** When a bank connection finds accounts, let the person match each to an account they already have (or make a new one), instead of always making new ones. This avoids the mess at the start.
+- **Delete an account that has no transactions or balances.** A soft delete, like archiving but out of every list, and allowed only when nothing would be lost (no transactions, splits or balance history), as Spaces already work in `data-model.md`. Keep it in the audit log. An account with history can still only be archived.
+
+## Transfers inflating cash flow
+Noticed by the owner: the cash flow report shows about 42,000 in and 58,000 out, and money moved between the person's own accounts should cancel out and not appear in either.
+
+What the code does today (`apps/server/src/reports/service.ts`, the `sumSplits` query): it leaves out transactions that are linked as a transfer and splits in a Transfer-kind category. So money moved between accounts is counted only when it is neither linked nor categorized as a transfer. Likely causes, to check against the owner's data:
+- Transfers nobody has linked. Pond doesn't link them by itself, and the two sides arrive on different days or in different amounts (a card payment, say).
+- Money sent to an account in another Space, or to an account Pond doesn't track, which has no other side to link to.
+- A transfer given a spending or income category, not Transfer.
+
+Say so on the report. Noticed by the owner looking at the totals (about $42,900 in, $58,000 out, a difference of -$15,130 over the months shown): a number like that alarms people. Add one plain line under the totals, such as "Money moved between your own accounts isn't counted here, but only if it's linked as a transfer or categorized as Transfer. Unlinked transfers show up as money in and out." with a link to where transfers are linked.
+
+Ideas: show on the report how much was left out as transfers, and how many transactions look like unlinked transfers (the same amount going out of one account and into another within a few days), with one tap to link them. See also "Linking a transfer sets the category to Transfer". First step when building: reproduce with the owner's numbers and find which of the three it is.
+
+## Connect a person's own assistant app (much later, low priority)
+Raised by the owner so the thought isn't lost: let a person connect an AI-powered assistant app they already use, such as Claude Duet or Muse (named by the owner; check what each can connect to before designing anything) to Pond, so it can help them manage things, such as warning about upcoming bills or a cash flow problem before it happens. This is a different thing from the built-in AI Assistant listed under "Later" in `scope-v1.md`, which uses the person's own API key inside Pond. Here the person's agent would come to Pond.
+
+The owner remembers talking about letting people hook up their agents and thinks this shouldn't be hard. To discuss before any design. Questions for then:
+- What the agent may read (read-only first: upcoming bills, balances, cash flow) and whether it can ever change anything.
+- How it signs in without a password, and how a person turns it off. It would be one more user-like identity, so it must go through the same permission checks and Space roles as everyone else (CLAUDE.md rule 5), and every use shows in the audit log.
+- Keeping secrets out: never bank connection addresses, keys, SSNs or EINs (rule 7). Pond runs at home, so reaching it from outside the house is its own problem (see "Tailscale" in `scope-v1.md`).
+- Whether bills and "upcoming" need to exist in Pond first. Recurring items and a cash flow forecast are already in "Other ideas".
+
 ## Other ideas
 - **Debt payoff planner** (snowball or avalanche) from loan and card balances plus interest rates.
 - **Cash-flow forecast** from recurring items.
