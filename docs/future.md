@@ -144,6 +144,18 @@ The owner remembers talking about letting people hook up their agents and thinks
 - Keeping secrets out: never bank connection addresses, keys, SSNs or EINs (rule 7). Pond runs at home, so reaching it from outside the house is its own problem (see "Tailscale" in `scope-v1.md`).
 - Whether bills and "upcoming" need to exist in Pond first. Recurring items and a cash flow forecast are already in "Other ideas".
 
+## Find and link transfers automatically
+Raised by the owner: link the two sides of a transfer without doing each by hand. Banks don't help much: a SimpleFIN transaction ID only identifies it within its own account, so the two sides share no ID.
+
+- **Run it** after each bank sync and CSV import, and from a "Find transfers" button.
+- **A possible pair** is two different accounts in the same currency, exactly opposite amounts, and dates within a few days. The owner says their transfers usually have the word "Transfer" in the description, which is a strong clue.
+- **Link by itself only when sure:** exactly one possible match on each side, and a description that looks like a transfer. Suggest the rest, and never guess between two matches.
+- **Show the result**, such as "Linked 14. 3 need your choice", list those so the person can pick, and let any link be undone.
+- **Set the category to Transfer** on both sides of every pair it links (see "Linking a transfer sets the category to Transfer").
+- **A side with "Transfer" in it but no match** (money sent to an account Pond doesn't have) should also get the Transfer category, or be offered it. It would then be left out of cash flow, so show these to the person, since a payment to someone else can also say "Transfer".
+- Remember pairs the person unlinked, so the next run doesn't link them again. This likely needs a small database change; the links already have a table.
+- Linking follows today's rules: the person must be able to edit both accounts' Spaces. An automatic run must not link across Spaces in a way that reveals one to people who may not see it.
+
 ## Other ideas
 - **Debt payoff planner** (snowball or avalanche) from loan and card balances plus interest rates.
 - **Cash-flow forecast** from recurring items.
