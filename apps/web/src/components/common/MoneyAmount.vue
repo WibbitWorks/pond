@@ -7,8 +7,15 @@ import { computed } from 'vue'
  * always accompany the colour (CLAUDE.md contrast rule). Positive = money in.
  */
 const props = withDefaults(
-  defineProps<{ cents: number; currency?: string; plain?: boolean; muted?: boolean }>(),
-  { currency: 'USD', plain: false, muted: false },
+  defineProps<{
+    cents: number
+    currency?: string
+    plain?: boolean
+    muted?: boolean
+    /** For a difference: the arrow means up or down, not money arriving or leaving. */
+    trend?: boolean
+  }>(),
+  { currency: 'USD', plain: false, muted: false, trend: false },
 )
 
 const direction = computed(() => (props.cents > 0 ? 'in' : props.cents < 0 ? 'out' : 'zero'))
@@ -22,13 +29,13 @@ const label = computed(
   () =>
     `${direction.value === 'in' ? 'Money in' : direction.value === 'out' ? 'Money out' : 'Zero'}: ${text.value}`,
 )
-const icon = computed(() =>
-  direction.value === 'in'
-    ? 'mdi-arrow-bottom-left'
-    : direction.value === 'out'
-      ? 'mdi-arrow-top-right'
-      : 'mdi-minus',
-)
+const icon = computed(() => {
+  if (direction.value === 'zero') return 'mdi-minus'
+  const into = direction.value === 'in'
+  // Usually an arrow into or out of the account. A trend reads as up for positive, down for negative.
+  if (props.trend) return into ? 'mdi-arrow-top-right' : 'mdi-arrow-bottom-left'
+  return into ? 'mdi-arrow-bottom-left' : 'mdi-arrow-top-right'
+})
 const color = computed(() =>
   props.plain || props.muted || direction.value === 'zero'
     ? ''
