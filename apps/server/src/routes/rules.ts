@@ -4,10 +4,12 @@ import type { AppContext } from '../context.js'
 import { validateBody } from '../http.js'
 import type { createSpaceRouter } from '../middleware/spaceRouter.js'
 import {
+  countExistingForRule,
   createRule,
   deleteRule,
   listRules,
   previewRule,
+  runRuleOnExisting,
   runRulesOnExisting,
   updateRule,
 } from '../rules/service.js'
@@ -53,6 +55,22 @@ export function registerRuleRoutes(
     'editor',
     run((req, res) => {
       res.json({ summary: runRulesOnExisting(deps, space(req)) })
+    }),
+  )
+
+  sp.get(
+    '/rules/:ruleId/existing',
+    'editor',
+    run((req, res) => {
+      res.json({ count: countExistingForRule(deps, space(req), String(req.params.ruleId)) })
+    }),
+  )
+
+  sp.post(
+    '/rules/:ruleId/run',
+    'editor',
+    run((req, res) => {
+      res.json({ summary: runRuleOnExisting(deps, space(req), String(req.params.ruleId)) })
     }),
   )
 

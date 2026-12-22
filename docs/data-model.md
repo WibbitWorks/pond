@@ -68,6 +68,8 @@
 **rules**: `id`, `space_id`, `name`, `priority`, `enabled`, `conditions` (JSON), `actions` (JSON)
 - Conditions: description/payee contains or matches, amount range, account, direction.
 - Actions: set payee, set category, move to Space, mark reimbursable, link as transfer.
+- "Make a rule from this" on a transaction opens the rule form with one text condition (the payee, or else the description without its trailing reference numbers), the chosen category, and the other Space if the money was put in one. It shows how many recent transactions would match before anything is saved.
+- After a rule is saved, Pond offers to apply it to the uncategorized, unedited transactions it already matches. All the Space's rules apply to those, so priority works as for new ones.
 - Rules run in priority order on new transactions, never on ones a user has edited.
 
 **import_batches**: `id`, `account_id`, `filename`, `format` (csv), `column_map` (JSON), `status` (pending | review | done | error), `row_count`, `created_by`

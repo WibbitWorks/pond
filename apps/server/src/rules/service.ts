@@ -285,11 +285,8 @@ function* eligibleTransactions(
 
 const RUN_LIMIT = 20_000
 
-/** "Run on uncategorized": apply the Space's rules to existing transactions nobody has touched. */
-export function runRulesOnExisting(d: Deps, spaceId: string): RuleRunSummary {
+function applyToAll(d: Deps, ids: string[]): RuleRunSummary {
   const summary: RuleRunSummary = { examined: 0, changed: 0 }
-  const ids: string[] = []
-  for (const t of eligibleTransactions(d, spaceId, RUN_LIMIT)) ids.push(t.txn.id)
   for (const id of ids) {
     summary.examined++
     const applied = applyRulesToTransaction(d, id)
@@ -300,6 +297,35 @@ export function runRulesOnExisting(d: Deps, spaceId: string): RuleRunSummary {
     }
   }
   return summary
+}
+
+/** "Run on uncategorized": apply the Space's rules to existing transactions nobody has touched. */
+export function runRulesOnExisting(d: Deps, spaceId: string): RuleRunSummary {
+  const ids: string[] = []
+  for (const t of eligibleTransactions(d, spaceId, RUN_LIMIT)) ids.push(t.txn.id)
+  return applyToAll(d, ids)
+}
+
+/** The existing untouched, uncategorized transactions one rule matches. */
+function existingMatches(d: Deps, spaceId: string, ruleId: string): string[] {
+  const rule = d.repos.rules.findById(ruleId)
+  if (!rule || rule.spaceId !== spaceId) throw notFound()
+  if (!rule.enabled) return []
+  const ids: string[] = []
+  for (const t of eligibleTransactions(d, spaceId, RUN_LIMIT))
+    if (ruleMatches(rule, ruleInput(t))) ids.push(t.txn.id)
+  return ids
+}
+
+export const countExistingForRule = (d: Deps, spaceId: string, ruleId: string): number =>
+  existingMatches(d, spaceId, ruleId).length
+
+/**
+ * Offered after saving a rule. Only the transactions that rule matches are touched, but all the
+ * Space's rules apply to them, so priorities work as they do for new ones.
+ */
+export function runRuleOnExisting(d: Deps, spaceId: string, ruleId: string): RuleRunSummary {
+  return applyToAll(d, existingMatches(d, spaceId, ruleId))
 }
 
 const PREVIEW_LOOKBACK = 2000

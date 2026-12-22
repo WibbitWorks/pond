@@ -4,6 +4,7 @@ import type {
   CategoryView,
   RuleAction,
   RuleCondition,
+  RuleRunSummary,
   RuleView,
   TransactionView,
 } from '@pond/shared'
@@ -13,6 +14,7 @@ import { CategorySelect, FormDialog, MoneyAmount, MoneyInput } from '../common'
 import { useAction } from '../../composables/useAction'
 import { useSpaceApi } from '../../composables/useSpaceApi'
 import { useSpacesStore } from '../../stores/spaces'
+import type { RuleDraft } from './ruleDraft'
 
 /**
  * Create or edit a rule. Conditions are joined by AND; actions all run. "Test" shows how many of the
@@ -20,6 +22,8 @@ import { useSpacesStore } from '../../stores/spaces'
  */
 const props = defineProps<{
   rule: RuleView | null
+  /** What a new rule starts with, when it is made from a transaction. */
+  draft?: RuleDraft
   accounts: AccountView[]
   categories: CategoryView[]
 }>()
@@ -122,7 +126,8 @@ watch(open, async (isOpen) => {
   error.value = ''
   test.value = null
   const r = props.rule
-  if (!r) {
+  const start = r ?? props.draft
+  if (!start) {
     name.value = ''
     priority.value = 100
     enabled.value = true
@@ -130,10 +135,10 @@ watch(open, async (isOpen) => {
     acts.value = [blankAct()]
     return
   }
-  name.value = r.name
-  priority.value = r.priority
-  enabled.value = r.enabled
-  conds.value = r.conditions.map((c) => ({
+  name.value = start.name
+  priority.value = r?.priority ?? 100
+  enabled.value = r?.enabled ?? true
+  conds.value = start.conditions.map((c) => ({
     ...blankCond(),
     type: c.type,
     ...(c.type === 'text' ? { field: c.field, op: c.op, value: c.value } : {}),
@@ -141,14 +146,17 @@ watch(open, async (isOpen) => {
     ...(c.type === 'account' ? { accountId: c.accountId } : {}),
     ...(c.type === 'direction' ? { direction: c.direction } : {}),
   }))
-  acts.value = r.actions.map((a) => ({
+  acts.value = start.actions.map((a) => ({
     ...blankAct(),
     type: a.type,
     ...(a.type === 'set_payee' ? { payee: a.payee } : {}),
     ...(a.type === 'set_category' ? { categoryId: a.categoryId } : {}),
     ...(a.type === 'move_to_space' ? { spaceId: a.spaceId } : {}),
   }))
+  if (acts.value.length === 0) acts.value = [blankAct()]
   await loadCats(targetSpaceId.value)
+  // Show straight away how much a suggested rule would catch.
+  if (!r) await runTest()
 })
 
 function toCondition(c: CondRow): RuleCondition | null {
@@ -212,15 +220,31 @@ async function save() {
     conditions: builtConds.value,
     actions: builtActs.value,
   }
-  const done = await run(async () => {
-    if (props.rule) await space.patch(`/rules/${props.rule.id}`, body)
-    else await space.post('/rules', body)
-    return true
-  })
-  if (done) {
-    open.value = false
-    emit('saved')
-  }
+  const saved = await run(() =>
+    props.rule
+      ? space.patch<{ rule: RuleView }>(`/rules/${props.rule.id}`, body)
+      : space.post<{ rule: RuleView }>('/rules', body),
+  )
+  if (!saved) return
+  open.value = false
+  emit('saved')
+  await offerExisting(saved.rule.id)
+}
+
+// The second step: apply the saved rule to transactions that were already there.
+const offer = ref<{ ruleId: string; count: number; changed: number | null } | null>(null)
+
+async function offerExisting(ruleId: string) {
+  const r = await run(() => space.get<{ count: number }>(`/rules/${ruleId}/existing`))
+  if (r?.count) offer.value = { ruleId, count: r.count, changed: null }
+}
+
+async function applyExisting() {
+  const o = offer.value!
+  const r = await run(() => space.post<{ summary: RuleRunSummary }>(`/rules/${o.ruleId}/run`, {}))
+  if (!r) return
+  offer.value = { ...o, changed: r.summary.changed }
+  emit('saved')
 }
 const amountOf = (t: TransactionView) => (t.kind === 'full' ? t.amountCents : 0)
 </script>
@@ -402,8 +426,35 @@ const amountOf = (t: TransactionView) => (t.kind === 'full' ? t.amountCents : 0)
       >Add action</v-btn
     >
     <p class="text-caption text-medium-emphasis mt-3">
-      Rules run on new transactions only, and never on ones you have edited. When several rules want
-      the same change, the one with the lowest priority number wins.
+      Rules run on new transactions, and never on ones you have edited. After saving you can also
+      apply a rule to matching ones you already have. When several rules want the same change, the
+      one with the lowest priority number wins.
     </p>
   </FormDialog>
+
+  <v-dialog :model-value="offer !== null" :max-width="480" @update:model-value="offer = null">
+    <v-card v-if="offer">
+      <v-card-title class="pt-4">Rule saved</v-card-title>
+      <v-card-text>
+        <v-alert v-if="error" type="error" variant="tonal" density="compact" class="mb-4">{{
+          error
+        }}</v-alert>
+        <p v-if="offer.changed === null">
+          It also matches {{ offer.count }} uncategorized
+          {{ offer.count === 1 ? 'transaction' : 'transactions' }} you already have. Apply it now?
+        </p>
+        <p v-else role="status">
+          Updated {{ offer.changed }} {{ offer.changed === 1 ? 'transaction' : 'transactions' }}.
+        </p>
+      </v-card-text>
+      <v-card-actions class="px-6 pb-4">
+        <v-spacer />
+        <template v-if="offer.changed === null">
+          <v-btn variant="text" :disabled="busy" @click="offer = null">Not now</v-btn>
+          <v-btn color="primary" :loading="busy" @click="applyExisting">Apply</v-btn>
+        </template>
+        <v-btn v-else variant="text" @click="offer = null">Close</v-btn>
+      </v-card-actions>
+    </v-card>
+  </v-dialog>
 </template>
