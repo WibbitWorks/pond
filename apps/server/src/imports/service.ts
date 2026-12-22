@@ -6,7 +6,13 @@ import type {
   ImportResult,
 } from '@pond/shared'
 import { recordAudit } from '../audit.js'
-import { LedgerError, announceTransaction, type Actor, type Deps } from '../ledger/service.js'
+import {
+  LedgerError,
+  announceTransaction,
+  autoLinkTransfers,
+  type Actor,
+  type Deps,
+} from '../ledger/service.js'
 import { applyRulesToTransaction } from '../rules/service.js'
 import type { AccountRecord } from '../repos/types.js'
 import { CsvError, parseCsv } from './csv.js'
@@ -218,6 +224,8 @@ export async function commitImport(
       }
     })
   }
+
+  autoLinkTransfers(d, spaceId)
 
   const duplicates = rows.filter((r) => r.status === 'duplicate').length
   return {

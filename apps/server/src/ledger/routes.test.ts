@@ -308,4 +308,32 @@ describe('transaction routes', () => {
     ).toMatchObject({ fromTransactionId: out, toTransactionId: inn })
     expect((await w.admin.client.delete(`/api/spaces/${w.home}/transfers/${out}`)).status).toBe(200)
   })
+
+  /**
+   * Function: POST /transfers/find, POST /transfers/dismiss
+   * Inputs:   -5000 and +5000 with no "transfer" wording; search; turn the pair down; search; a
+   *           dismiss with no body
+   * Expected: the pair is listed, then not; the empty body is a 400
+   */
+  it('finds a likely transfer and accepts "not a transfer"', async () => {
+    const w = await world()
+    const a = await addAccount(w, w.home)
+    const b = await addAccount(w, w.home, { name: 'Savings', type: 'savings' })
+    await addTxn(w, w.home, { accountId: a.id, amountCents: -5000 })
+    await addTxn(w, w.home, { accountId: b.id, amountCents: 5000 })
+    const base = `/api/spaces/${w.home}/transfers`
+    const found = await w.admin.client.post(`${base}/find`, {})
+    expect(found.body).toMatchObject({ linked: 0, total: 1 })
+    const [pair] = found.body.suggestions
+    expect(
+      (
+        await w.admin.client.post(`${base}/dismiss`, {
+          transactionId: pair.from.id,
+          otherTransactionId: pair.to.id,
+        })
+      ).status,
+    ).toBe(200)
+    expect((await w.admin.client.post(`${base}/find`, {})).body.total).toBe(0)
+    expect((await w.admin.client.post(`${base}/dismiss`, {})).status).toBe(400)
+  })
 })

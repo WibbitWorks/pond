@@ -4,6 +4,7 @@ import { sumCents } from '@pond/shared'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { DataTable, MoneyAmount } from '../components/common'
+import FindTransfersDialog from '../components/ledger/FindTransfersDialog.vue'
 import ImportDialog from '../components/imports/ImportDialog.vue'
 import TransactionDialog from '../components/ledger/TransactionDialog.vue'
 import { useAction } from '../composables/useAction'
@@ -35,6 +36,7 @@ const perPage = 25
 const filters = ref({ accountId: linkedAccountId(), q: '', from: '', to: '' })
 
 const importOpen = ref(false)
+const findOpen = ref(false)
 const editing = ref<FullTransactionView | null>(null)
 const dialogOpen = ref(false)
 
@@ -146,6 +148,15 @@ async function saved() {
     <v-btn
       v-if="space.canEdit.value"
       variant="outlined"
+      prepend-icon="mdi-swap-horizontal"
+      :disabled="accounts.length === 0"
+      @click="findOpen = true"
+    >
+      Find transfers
+    </v-btn>
+    <v-btn
+      v-if="space.canEdit.value"
+      variant="outlined"
       prepend-icon="mdi-file-upload-outline"
       :disabled="accounts.length === 0"
       @click="importOpen = true"
@@ -242,6 +253,7 @@ async function saved() {
     </template>
   </DataTable>
 
+  <FindTransfersDialog v-model="findOpen" @changed="saved" />
   <ImportDialog v-model="importOpen" :accounts="accounts" @imported="saved" />
   <TransactionDialog
     v-model="dialogOpen"

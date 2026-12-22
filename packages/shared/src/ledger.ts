@@ -157,3 +157,19 @@ export const linkTransferSchema = z.object({
   transactionId: z.string().min(1),
   otherTransactionId: z.string().min(1),
 })
+
+export interface TransferSuggestionSide {
+  id: string
+  date: string
+  accountName: string
+  description: string
+  amountCents: number
+  currency: string
+}
+/** What "Find transfers" did, and the pairs it wants a person to decide on. */
+export interface TransferSearchResult {
+  linked: number
+  /** How many pairs need a decision; `suggestions` holds the newest of them. */
+  total: number
+  suggestions: { from: TransferSuggestionSide; to: TransferSuggestionSide }[]
+}

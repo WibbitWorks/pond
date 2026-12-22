@@ -424,6 +424,11 @@ export interface TransactionRepo {
     from: string
     to: string
   }): TransactionWithSplits[]
+  /**
+   * Active, unlinked transactions on accounts whose Space is one of `spaceIds`, without their
+   * splits (this can be a whole history). Oldest first. Used to find transfers.
+   */
+  listUnlinked(spaceIds: string[]): Pick<TransactionWithSplits, 'txn' | 'account'>[]
   /** Ids of active transactions whose splits don't balance (should always be empty). */
   findInvariantViolations(): string[]
 }
@@ -439,6 +444,14 @@ export interface TransferRepo {
   create(link: TransferLinkRecord): void
   findByTransaction(transactionId: string): TransferLinkRecord | undefined
   delete(id: string): void
+  /** Remembers that this pair isn't to be linked. Saying it again changes nothing. */
+  dismiss(fromTransactionId: string, toTransactionId: string): void
+  undismiss(fromTransactionId: string, toTransactionId: string): void
+  listDismissed(): DismissedPair[]
+}
+export interface DismissedPair {
+  fromTransactionId: string
+  toTransactionId: string
 }
 
 // ---------- SimpleFIN connections (M3) ----------

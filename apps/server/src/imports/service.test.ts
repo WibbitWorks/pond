@@ -231,6 +231,24 @@ describe('commitImport(deps, actor, spaceId, input)', () => {
   })
 })
 
+describe('commitImport(deps, actor, spaceId, input) and transfers', () => {
+  /**
+   * Inputs:   SAVINGS already holds +5000 on 2030-01-09; a CSV for CHECKING with "Transfer" -50.00
+   * Expected: the imported row is linked to it
+   */
+  it('links a transfer once the second side is imported', async () => {
+    const w = makeLedgerWorld()
+    const inn = createTransaction(w.deps, w.actors.ann, IDS.HOME, {
+      accountId: IDS.SAVINGS,
+      date: '2030-01-09',
+      amountCents: 5000,
+      description: 'Deposit',
+    }).id
+    await commit(w, { csv: 'Date,Description,Amount\n2030-01-08,Transfer to savings,-50.00' })
+    expect(w.repos.transfers.findByTransaction(inn)).toMatchObject({ createdBy: 'auto' })
+  })
+})
+
 describe('listImportBatches(deps, spaceId)', () => {
   /**
    * Inputs:   one import into HOME's CHECKING, listed for HOME and for BIZ

@@ -57,6 +57,13 @@
       "when": 1795826464757,
       "tag": "0007_scrub_typed_usernames",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1797971224602,
+      "tag": "0008_transfer_dismissals",
+      "breakpoints": true
     }
   ]
 }

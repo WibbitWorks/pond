@@ -3,6 +3,7 @@ import type {
   CreateAccountInput,
   SplitInputBody,
   TransactionQuery,
+  TransferSearchResult,
   UpdateAccountInput,
   UpdateTransactionInput,
 } from '@pond/shared'
@@ -10,6 +11,7 @@ import type {
   AccountRecord,
   BalanceSnapshotRecord,
   CategoryRecord,
+  DismissedPair,
   NewSplit,
   Repos,
   SplitRecord,
@@ -19,7 +21,13 @@ import { SplitInvariantError } from '../repos/types.js'
 import type { EventBus } from '../events.js'
 import { distinct } from '../events.js'
 import { seedsFor } from './categorySeeds.js'
-import { checkTransferPair, orientTransfer } from './transfers.js'
+import {
+  checkTransferPair,
+  matchTransfers,
+  orientTransfer,
+  pairKey,
+  type TransferMatch,
+} from './transfers.js'
 import { viewTransaction, type TransactionView } from './visibility.js'
 
 /**
@@ -516,34 +524,40 @@ export function setTransferCategory(
   return changed
 }
 
-const announceRecategorized = (d: Deps, txnIds: string[]) => {
+export const announceRecategorized = (d: Deps, txnIds: string[]) => {
   for (const id of txnIds) {
     announceTransaction(d, 'transaction.updated', id)
     announceTransaction(d, 'split.changed', id)
   }
 }
 
-/** Links a money-out transaction and a money-in transaction on different accounts as one transfer. */
-export function linkTransfer(d: Deps, actor: Actor, spaceId: string, aId: string, bId: string) {
+/**
+ * Both sides of a pair the actor names, one of them in `spaceId`. A transaction that isn't
+ * found, or is on an account the actor can't edit, is "not found" so nothing leaks.
+ */
+function editablePair(d: Deps, actor: Actor, spaceId: string, aId: string, bId: string) {
   const load = (id: string) => {
     const found = d.repos.transactions.findById(id)
     const acctSpace = found?.account.primarySpaceId
-    // Not found, or on an account the actor can't edit: say "not found" so nothing leaks.
     if (!found || !acctSpace || !canEditSpace(d.repos, actor, acctSpace)) throw notFound()
-    return { txn: found.txn, account: found.account }
+    return found
   }
   const a = load(aId)
   const b = load(bId)
   // Linking takes both transactions out of every Space's income and spending.
-  for (const id of [aId, bId])
-    assertNoArchivedSplit(d.repos, d.repos.transactions.findById(id)!.splits)
+  for (const side of [a, b]) assertNoArchivedSplit(d.repos, side.splits)
   if (a.account.primarySpaceId !== spaceId && b.account.primarySpaceId !== spaceId) throw notFound()
   const problem = checkTransferPair(a, b)
   if (problem) throw new LedgerError(400, 'cannot_link', { problem })
   if (d.repos.transfers.findByTransaction(aId) || d.repos.transfers.findByTransaction(bId)) {
     throw new LedgerError(409, 'already_linked')
   }
-  const { from, to } = orientTransfer(a, b)
+  return orientTransfer(a, b)
+}
+
+/** Links a money-out transaction and a money-in transaction on different accounts as one transfer. */
+export function linkTransfer(d: Deps, actor: Actor, spaceId: string, aId: string, bId: string) {
+  const { from, to } = editablePair(d, actor, spaceId, aId, bId)
   const id = d.newId()
   const changed = d.repos.transaction(() => {
     d.repos.transfers.create({
@@ -552,6 +566,7 @@ export function linkTransfer(d: Deps, actor: Actor, spaceId: string, aId: string
       toTransactionId: to.txn.id,
       createdBy: 'user',
     })
+    d.repos.transfers.undismiss(from.txn.id, to.txn.id)
     return setTransferCategory(d, [aId, bId], true, (sp) => canEditSpace(d.repos, actor, sp))
   })
   announceRecategorized(d, changed)
@@ -572,6 +587,7 @@ export function unlinkTransfer(d: Deps, actor: Actor, spaceId: string, txnId: st
   }
   const changed = d.repos.transaction(() => {
     d.repos.transfers.delete(link.id)
+    d.repos.transfers.dismiss(link.fromTransactionId, link.toTransactionId)
     return setTransferCategory(d, [link.fromTransactionId, link.toTransactionId], false, (sp) =>
       canEditSpace(d.repos, actor, sp),
     )
@@ -589,4 +605,122 @@ export function dropTransferLink(d: Deps, goneId: string): string[] {
   d.repos.transfers.delete(link.id)
   const other = link.fromTransactionId === goneId ? link.toTransactionId : link.fromTransactionId
   return setTransferCategory(d, [other], false, (sp) => !isArchivedSpace(d.repos, sp))
+}
+
+// ---------- Finding transfers ----------
+
+type Unlinked = Pick<TransactionWithSplits, 'txn' | 'account'>
+
+const dismissedKeys = (pairs: DismissedPair[]) =>
+  new Set(pairs.map((p) => pairKey(p.fromTransactionId, p.toTransactionId)))
+
+/**
+ * May a sure match be linked without asking? Both accounts must be in the same Space, and each
+ * side must be untouched in that Space: one split, with no category or a Transfer one. Anything
+ * a person categorized or divided is theirs to decide.
+ */
+function safeToLink(d: Deps, { from, to }: TransferMatch<Unlinked>): boolean {
+  const spaceId = from.account.primarySpaceId
+  if (!spaceId || to.account.primarySpaceId !== spaceId) return false
+  return [from, to].every(({ txn }) => {
+    const splits = d.repos.transactions.findById(txn.id)!.splits
+    if (splits.length !== 1 || splits[0]!.spaceId !== spaceId) return false
+    const { categoryId } = splits[0]!
+    return !categoryId || d.repos.categories.findById(categoryId)?.kind === 'transfer'
+  })
+}
+
+/** Links the sure pairs among `matches` and returns the rest. */
+function linkSure(d: Deps, matches: TransferMatch<Unlinked>[]) {
+  const linked: string[] = []
+  const rest: TransferMatch<Unlinked>[] = []
+  const changed: string[] = []
+  d.repos.transaction(() => {
+    for (const match of matches) {
+      if (!match.sure || !safeToLink(d, match)) {
+        rest.push(match)
+        continue
+      }
+      const ids = [match.from.txn.id, match.to.txn.id]
+      d.repos.transfers.create({
+        id: d.newId(),
+        fromTransactionId: ids[0]!,
+        toTransactionId: ids[1]!,
+        createdBy: 'auto',
+      })
+      changed.push(...setTransferCategory(d, ids, true, () => true))
+      linked.push(...ids)
+    }
+  })
+  // Pads see "linked transfer" on a transaction, so every linked side has changed.
+  for (const id of linked) announceTransaction(d, 'transaction.updated', id)
+  for (const id of changed) announceTransaction(d, 'split.changed', id)
+  return { count: linked.length / 2, rest }
+}
+
+/**
+ * The automatic run after a bank sync or CSV import. It stays inside one Space, so it can never
+ * show one Space anything about another. Returns how many transfers it linked.
+ */
+export function autoLinkTransfers(d: Deps, spaceId: string): number {
+  if (isArchivedSpace(d.repos, spaceId)) return 0
+  const matches = matchTransfers(
+    d.repos.transactions.listUnlinked([spaceId]),
+    dismissedKeys(d.repos.transfers.listDismissed()),
+  )
+  return linkSure(d, matches).count
+}
+
+const SUGGESTION_LIMIT = 50
+
+const suggestionSide = ({ txn, account }: Unlinked) => ({
+  id: txn.id,
+  date: txn.date,
+  accountName: account.name,
+  description: txn.descriptionRaw,
+  amountCents: txn.amountCents,
+  currency: account.currency,
+})
+
+/**
+ * "Find transfers": links the sure pairs and lists the others for the person to decide. It also
+ * looks in the other Spaces the actor can edit, but only pairs with one side in `spaceId`.
+ */
+export function findTransfers(d: Deps, actor: Actor, spaceId: string): TransferSearchResult {
+  const editable = d.repos.spaces
+    .listAll()
+    .map((s) => s.id)
+    .filter((id) => canEditSpace(d.repos, actor, id))
+  const matches = matchTransfers(
+    d.repos.transactions.listUnlinked(editable),
+    dismissedKeys(d.repos.transfers.listDismissed()),
+  ).filter((m) => [m.from, m.to].some((side) => side.account.primarySpaceId === spaceId))
+  const { count, rest } = linkSure(d, matches)
+  // Newest first, leaving out any that couldn't be linked anyway.
+  const open = rest
+    .filter((m) =>
+      [m.from, m.to].every(
+        (side) => !hasArchivedSplit(d.repos, d.repos.transactions.findById(side.txn.id)!.splits),
+      ),
+    )
+    .reverse()
+  return {
+    linked: count,
+    total: open.length,
+    suggestions: open
+      .slice(0, SUGGESTION_LIMIT)
+      .map((m) => ({ from: suggestionSide(m.from), to: suggestionSide(m.to) })),
+  }
+}
+
+/** "Not a transfer": stop offering this pair. */
+export function dismissTransfer(
+  d: Deps,
+  actor: Actor,
+  spaceId: string,
+  aId: string,
+  bId: string,
+): void {
+  const { from, to } = editablePair(d, actor, spaceId, aId, bId)
+  d.repos.transfers.dismiss(from.txn.id, to.txn.id)
 }
