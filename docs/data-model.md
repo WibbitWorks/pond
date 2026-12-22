@@ -53,6 +53,7 @@
 - Reports, budgets and LilyPads read splits.
 
 **categories**: `id`, `space_id`, `parent_id?`, `name`, `kind` (income | expense | transfer), `tax_line?`, `sort_order`, `archived_at?`
+- The category box searches as you type and lists A to Z. Money out offers no income categories; money in offers all of them, since a refund is money in under an expense category. When both are offered they are grouped under Money in, Money out and Transfer headings, A to Z within each. This is a help in the screen only: the server accepts any category of the Space.
 - New business and personal Spaces get a starter list of category names, with no tax lines (a business's tax forms depend on what kind of business it is; see `business-pad-design.md`). People can add tax lines themselves.
 
 **transfer_links**: `id`, `from_transaction_id`, `to_transaction_id`, `created_by` (user | rule | auto)

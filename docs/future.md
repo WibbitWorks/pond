@@ -106,12 +106,6 @@ Noticed by the owner: a rule should be able to apply to one chosen account or to
 ## "And" and "or" in a rule's conditions
 Noticed by the owner: a rule's conditions should be able to say "and" or "or", such as payee contains A or B, or payee contains A and the amount is over a limit. Keep it simple by default: a rule with one condition, or conditions that all must match, works as it does today, and "or" is something a person adds only when they need it.
 
-## Category box: search, alphabetical order, and Money In or Out
-Noticed by the owner while picking a category:
-- **Typing should search.** Today typing selects the first item in the list. It should narrow the list to categories that match what was typed.
-- **Alphabetical order.** The list isn't in alphabetical order.
-- **Only categories that fit the transaction.** The list isn't limited to Money In or Money Out, so an expense can be given the category Paycheck. Categories already have a kind (income, expense or transfer, in `data-model.md`), so the picker can use it: money out of an account offers expense categories, money in offers income ones, and Transfer stays available for both. Don't make it strict: a refund is money in under an expense category (reports rely on that, so a refund lowers spending), so expense categories must stay available for money in. Decide whether income categories should be hidden for money out only, and what to do with a split that changes direction.
-
 ## Net worth: leave out archived accounts that are empty
 Noticed by the owner: the "Accounts counted" list on the net worth report shows accounts that were archived and have no balance ("No balance yet"). You're right that they only add clutter, and `data-model.md` already says an archived account counts only until the day it was archived. Hide an archived account from that list when it has no balance (and never counted toward net worth). Keep one that has history, since it still explains earlier months, perhaps in a collapsed "Archived accounts" part.
 

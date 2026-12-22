@@ -3,7 +3,7 @@ import type { AccountView, CategoryView, FullTransactionView } from '@pond/share
 import { sumCents } from '@pond/shared'
 import { computed, ref, watch } from 'vue'
 import { api } from '../../api'
-import { FormDialog, MoneyAmount, MoneyInput } from '../common'
+import { CategorySelect, FormDialog, MoneyAmount, categoryFits, MoneyInput } from '../common'
 import { useAction } from '../../composables/useAction'
 import { useSpaceApi } from '../../composables/useSpaceApi'
 import { useSpacesStore } from '../../stores/spaces'
@@ -78,11 +78,18 @@ async function categoriesFor(spaceId: string): Promise<CategoryView[]> {
   }
   return catCache.value[spaceId]!
 }
-const categoryItems = (spaceId: string) =>
-  (spaceId === activeId.value ? props.categories : (catCache.value[spaceId] ?? [])).map((c) => ({
-    title: c.name,
-    value: c.id,
-  }))
+const categoriesOf = (spaceId: string): CategoryView[] =>
+  spaceId === activeId.value ? props.categories : (catCache.value[spaceId] ?? [])
+
+/** When the person flips Money in / Money out, drop a chosen category that no longer fits. */
+function onDirection(direction: 'out' | 'in') {
+  const fitting = (spaceId: string, id: string | null) => {
+    const c = categoriesOf(spaceId).find((x) => x.id === id)
+    return c && !categoryFits(c, direction) ? null : id
+  }
+  form.value.simpleCategory = fitting(activeId.value, form.value.simpleCategory)
+  for (const row of form.value.rows) row.categoryId = fitting(row.spaceId, row.categoryId)
+}
 
 watch(open, async (isOpen) => {
   if (!isOpen) return
@@ -259,6 +266,7 @@ const money = (cents: number) => ({ cents })
         class="mb-5"
         color="primary"
         aria-label="Direction"
+        @update:model-value="onDirection"
       >
         <v-btn value="out" prepend-icon="mdi-arrow-top-right">Money out</v-btn>
         <v-btn value="in" prepend-icon="mdi-arrow-bottom-left">Money in</v-btn>
@@ -274,10 +282,10 @@ const money = (cents: number) => ({ cents })
     <v-text-field v-model="form.payee" label="Payee (optional)" />
 
     <template v-if="!form.splitMode">
-      <v-select
+      <CategorySelect
         v-model="form.simpleCategory"
-        :items="categoryItems(activeId)"
-        label="Category"
+        :categories="categoriesOf(activeId)"
+        :direction="form.direction"
         clearable
       />
       <v-btn
@@ -300,10 +308,10 @@ const money = (cents: number) => ({ cents })
           style="min-width: 150px; flex: 1"
           @update:model-value="onRowSpace(row)"
         />
-        <v-select
+        <CategorySelect
           v-model="row.categoryId"
-          :items="categoryItems(row.spaceId)"
-          label="Category"
+          :categories="categoriesOf(row.spaceId)"
+          :direction="form.direction"
           clearable
           style="min-width: 170px; flex: 1.2"
         />
