@@ -3,10 +3,12 @@ import { LedgerError, createTransaction, updateTransaction } from '../ledger/ser
 import { IDS, makeLedgerWorld, type LedgerWorld } from '../testing/ledgerWorld'
 import {
   applyRulesToTransaction,
+  countExistingForRule,
   createRule,
   deleteRule,
   listRules,
   previewRule,
+  runRuleOnExisting,
   runRulesOnExisting,
   updateRule,
 } from './service'
@@ -435,6 +437,29 @@ describe('runRulesOnExisting(deps, spaceId) and previewRule(deps, spaceId, condi
     expect(w.repos.transactions.findById(a)!.splits[0]!.categoryId).toBe(groceries)
     expect(w.repos.transactions.findById(b)!.splits[0]!.categoryId).not.toBe(groceries)
     expect(w.repos.transactions.findById(c)!.splits[0]!.categoryId).toBeNull()
+  })
+  /**
+   * Function: countExistingForRule / runRuleOnExisting
+   * Inputs:   two uncategorized transactions, one "market" and one "gas", each with its own rule;
+   *           the market rule is counted and run, then turned off and counted again
+   * Expected: only the market one is counted and changed; a rule that is off matches nothing;
+   *           another Space's id is "not_found"
+   */
+  it('applies only to what the one rule matches', () => {
+    const w = makeLedgerWorld()
+    const groceries = w.category('HOME', 'Groceries')
+    const actions = [{ type: 'set_category' as const, categoryId: groceries }]
+    const market = rule(w, 'ann', { actions })
+    rule(w, 'ann', { conditions: [contains('gas')], actions })
+    newTxn(w, 'CORNER MARKET')
+    const gas = newTxn(w, 'GAS STATION')
+    expect(countExistingForRule(w.deps, IDS.HOME, market.id)).toBe(1)
+    expect(code(() => countExistingForRule(w.deps, IDS.BIZ, market.id))).toBe('not_found')
+    expect(runRuleOnExisting(w.deps, IDS.HOME, market.id)).toEqual({ examined: 1, changed: 1 })
+    expect(w.repos.transactions.findById(gas)!.splits[0]!.categoryId).toBeNull()
+    newTxn(w, 'FARMERS MARKET')
+    updateRule(w.deps, w.actors.ann, IDS.HOME, market.id, { enabled: false })
+    expect(countExistingForRule(w.deps, IDS.HOME, market.id)).toBe(0)
   })
   /**
    * Function: previewRule

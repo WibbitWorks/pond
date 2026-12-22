@@ -10,6 +10,8 @@ import { useSpacesStore } from '../../stores/spaces'
 import PadSlot from '../pads/PadSlot.vue'
 import { usePadsStore } from '../../stores/pads'
 import LinkTransferDialog from './LinkTransferDialog.vue'
+import RuleDialog from '../rules/RuleDialog.vue'
+import { ruleDraft, type RuleDraft } from '../rules/ruleDraft'
 
 /**
  * Add or edit a manual transaction. Amounts are typed as positive numbers with a Money out /
@@ -53,6 +55,9 @@ const blank = () => ({
 const form = ref(blank())
 const transfer = ref<{ id: string } | null>(null)
 const linkOpen = ref(false)
+const ruleOpen = ref(false)
+const draft = ref<RuleDraft>()
+const ruleSaved = ref(false)
 const confirmDelete = ref(false)
 
 const sign = computed(() => (form.value.direction === 'out' ? -1 : 1))
@@ -96,6 +101,7 @@ watch(open, async (isOpen) => {
   error.value = ''
   confirmDelete.value = false
   transfer.value = null
+  ruleSaved.value = false
   const t = props.transaction
   if (!t) {
     form.value = { ...blank(), accountId: props.accounts[0]?.id ?? '' }
@@ -223,6 +229,27 @@ async function remove() {
     open.value = false
     emit('saved')
   }
+}
+
+/** Starts from what is on screen, saved or not. */
+function makeRule() {
+  const f = form.value
+  // One category, or one split that went to another Space. Divided money has no single answer.
+  const only = f.splitMode ? (f.rows.length === 1 ? f.rows[0]! : null) : null
+  const elsewhere = only && only.spaceId !== activeId.value ? only.spaceId : null
+  draft.value = ruleDraft({
+    description: f.description,
+    payee: f.payee,
+    categoryId: f.splitMode ? (only?.categoryId ?? null) : f.simpleCategory,
+    spaceId: elsewhere,
+  })
+  ruleOpen.value = true
+}
+
+/** Applying the rule changes other rows, so the list behind has to reload. */
+function onRuleSaved() {
+  ruleSaved.value = true
+  emit('saved')
 }
 
 async function unlink() {
@@ -374,6 +401,15 @@ const money = (cents: number) => ({ cents })
       >
     </div>
 
+    <div v-if="transaction" class="mt-2">
+      <v-btn variant="text" size="small" prepend-icon="mdi-filter-plus-outline" @click="makeRule"
+        >Make a rule from this…</v-btn
+      >
+      <p v-if="ruleSaved" class="text-body-2 text-medium-emphasis mt-1" role="status">
+        Rule saved.
+      </p>
+    </div>
+
     <div v-if="transaction && pads.transactionPanels.length" class="mt-4">
       <PadSlot
         v-for="(w, i) in pads.transactionPanels"
@@ -395,6 +431,15 @@ const money = (cents: number) => ({ cents })
       </v-btn>
     </template>
   </FormDialog>
+  <RuleDialog
+    v-if="transaction"
+    v-model="ruleOpen"
+    :rule="null"
+    :draft="draft"
+    :accounts="accounts"
+    :categories="categories"
+    @saved="onRuleSaved"
+  />
   <LinkTransferDialog
     v-if="transaction"
     v-model="linkOpen"

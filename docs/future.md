@@ -91,9 +91,6 @@ Noticed in the Pi trial: trusting the certificate on a phone means copying a fil
 ## Backups in their own area
 Noticed in the Pi trial: give backups their own place in the sidebar instead of a section inside Settings. Making, checking and restoring backups is something a person returns to, and its warnings would be easier to find.
 
-## Make rules from a transaction
-Noticed by the owner while using Pond: while looking at a transaction, offer "Make a rule from this", with the payee and other details already filled in, instead of building the rule from scratch on the Rules page.
-
 ## Show where a transaction was moved to
 Noticed by the owner: when a rule or a split sends part of a transaction to another Space, the Space it came from shows nothing to say so. Show a link on the original transaction ("Moved to Business, Anthropic subscription") for anyone who may see it, and keep the other Space's name and details hidden from those who may not (`data-model.md`, cross-Space privacy).
 

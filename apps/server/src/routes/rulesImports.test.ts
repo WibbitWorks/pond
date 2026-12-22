@@ -143,6 +143,30 @@ describe('rules routes', () => {
     expect(list[0].splits[0].categoryId).toBe(w.groceries)
   })
   /**
+   * Function: GET /rules/:ruleId/existing and POST /rules/:ruleId/run
+   * Inputs:   one uncategorized "market" transaction and a rule for it
+   * Expected: 1 to apply to; running changes 1; then there is nothing left
+   */
+  it('counts and applies one rule to existing transactions', async () => {
+    const w = await world()
+    const base = `/api/spaces/${w.home}`
+    await w.admin.client.post(`${base}/transactions`, {
+      accountId: w.account,
+      date: '2030-01-10',
+      amountCents: -1000,
+      description: 'CORNER MARKET',
+    })
+    const made = await w.admin.client.post(`${base}/rules`, {
+      name: 'Market',
+      conditions: [{ type: 'text', field: 'description', op: 'contains', value: 'market' }],
+      actions: [{ type: 'set_category', categoryId: w.groceries }],
+    })
+    const url = `${base}/rules/${made.body.rule.id}`
+    expect((await w.admin.client.get(`${url}/existing`)).body).toEqual({ count: 1 })
+    expect((await w.admin.client.post(`${url}/run`)).body.summary).toMatchObject({ changed: 1 })
+    expect((await w.admin.client.get(`${url}/existing`)).body).toEqual({ count: 0 })
+  })
+  /**
    * Function: rules authorization
    * Inputs:   "val" (a viewer) listing and creating a rule
    * Expected: listing 200; creating 403
