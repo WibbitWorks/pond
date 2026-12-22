@@ -106,9 +106,6 @@ Noticed by the owner: a rule should be able to apply to one chosen account or to
 ## "And" and "or" in a rule's conditions
 Noticed by the owner: a rule's conditions should be able to say "and" or "or", such as payee contains A or B, or payee contains A and the amount is over a limit. Keep it simple by default: a rule with one condition, or conditions that all must match, works as it does today, and "or" is something a person adds only when they need it.
 
-## Linking a transfer sets the category to Transfer
-Noticed by the owner: when two transactions are linked as a transfer, their category should change to Transfer by itself, so nobody has to do it by hand and transfers stay out of spending reports. Decide what happens when someone unlinks them (put back the earlier category, or leave it) and when a category was set on purpose.
-
 ## Category box: search, alphabetical order, and Money In or Out
 Noticed by the owner while picking a category:
 - **Typing should search.** Today typing selects the first item in the list. It should narrow the list to categories that match what was typed.
@@ -131,9 +128,9 @@ What the code does today (`apps/server/src/reports/service.ts`, the `sumSplits` 
 - Money sent to an account in another Space, or to an account Pond doesn't track, which has no other side to link to.
 - A transfer given a spending or income category, not Transfer.
 
-Say so on the report. Noticed by the owner looking at the totals (about $42,900 in, $58,000 out, a difference of -$15,130 over the months shown): a number like that alarms people. Add one plain line under the totals, such as "Money moved between your own accounts isn't counted here, but only if it's linked as a transfer or categorized as Transfer. Unlinked transfers show up as money in and out." with a link to where transfers are linked.
+The report says so in a line under the totals.
 
-Ideas: show on the report how much was left out as transfers, and how many transactions look like unlinked transfers (the same amount going out of one account and into another within a few days), with one tap to link them. See also "Linking a transfer sets the category to Transfer". First step when building: reproduce with the owner's numbers and find which of the three it is.
+Ideas: show on the report how much was left out as transfers, and how many transactions look like unlinked transfers (the same amount going out of one account and into another within a few days), with one tap to link them. See also "Find and link transfers automatically". First step when building: check the owner's data to find which of the three causes it is.
 
 ## Connect a person's own assistant app (much later, low priority)
 Raised by the owner so the thought isn't lost: let a person connect an AI-powered assistant app they already use, such as Claude Duet or Muse (named by the owner; check what each can connect to before designing anything) to Pond, so it can help them manage things, such as warning about upcoming bills or a cash flow problem before it happens. This is a different thing from the built-in AI Assistant listed under "Later" in `scope-v1.md`, which uses the person's own API key inside Pond. Here the person's agent would come to Pond.
@@ -151,7 +148,7 @@ Raised by the owner: link the two sides of a transfer without doing each by hand
 - **A possible pair** is two different accounts in the same currency, exactly opposite amounts, and dates within a few days. The owner says their transfers usually have the word "Transfer" in the description, which is a strong clue.
 - **Link by itself only when sure:** exactly one possible match on each side, and a description that looks like a transfer. Suggest the rest, and never guess between two matches.
 - **Show the result**, such as "Linked 14. 3 need your choice", list those so the person can pick, and let any link be undone.
-- **Set the category to Transfer** on both sides of every pair it links (see "Linking a transfer sets the category to Transfer").
+- Every pair it links gets the Transfer category, as linking already does (`data-model.md`).
 - **A side with "Transfer" in it but no match** (money sent to an account Pond doesn't have) should also get the Transfer category, or be offered it. It would then be left out of cash flow, so show these to the person, since a payment to someone else can also say "Transfer".
 - Remember pairs the person unlinked, so the next run doesn't link them again. This likely needs a small database change; the links already have a table.
 - Linking follows today's rules: the person must be able to edit both accounts' Spaces. An automatic run must not link across Spaces in a way that reveals one to people who may not see it.

@@ -652,6 +652,79 @@ describe('linkTransfer / unlinkTransfer', () => {
   })
 })
 
+describe('linkTransfer / unlinkTransfer / removeTransaction (the Transfer category)', () => {
+  const txn = (
+    w: ReturnType<typeof makeLedgerWorld>,
+    accountId: string,
+    amountCents: number,
+    splits?: { spaceId: string; amountCents: number; categoryId?: string; memo?: string }[],
+  ) =>
+    createTransaction(w.deps, w.actors.ann, IDS.HOME, {
+      accountId,
+      date: '2030-01-14',
+      amountCents,
+      description: 'Move',
+      splits,
+    }).id
+  const categories = (w: ReturnType<typeof makeLedgerWorld>, id: string) =>
+    w.repos.transactions.findById(id)!.splits.map((s) => s.categoryId)
+
+  /**
+   * Inputs:   a -5000 categorized Groceries with a memo, and an uncategorized +5000; link, unlink
+   * Expected: linking gives both HOME's Transfer category and keeps the memo; unlinking leaves
+   *           both uncategorized (the earlier category is not restored)
+   */
+  it('sets Transfer on both sides when linking and clears it when unlinking', () => {
+    const w = makeLedgerWorld()
+    const transfer = w.category('HOME', 'Transfer')
+    const out = txn(w, IDS.CHECKING, -5000, [
+      {
+        spaceId: IDS.HOME,
+        amountCents: -5000,
+        categoryId: w.category('HOME', 'Groceries'),
+        memo: 'kept',
+      },
+    ])
+    const inn = txn(w, IDS.SAVINGS, 5000)
+    linkTransfer(w.deps, w.actors.ann, IDS.HOME, out, inn)
+    expect([categories(w, out), categories(w, inn)]).toEqual([[transfer], [transfer]])
+    expect(w.repos.transactions.findById(out)!.splits[0]!.memo).toBe('kept')
+    unlinkTransfer(w.deps, w.actors.ann, IDS.HOME, out)
+    expect([categories(w, out), categories(w, inn)]).toEqual([[null], [null]])
+  })
+
+  /**
+   * Inputs:   a -5000 divided into two parts (Groceries -3000, none -2000) linked to a +5000
+   * Expected: the divided side is left exactly as it was, before and after unlinking
+   */
+  it('leaves a divided transaction as the person split it', () => {
+    const w = makeLedgerWorld()
+    const groceries = w.category('HOME', 'Groceries')
+    const out = txn(w, IDS.CHECKING, -5000, [
+      { spaceId: IDS.HOME, amountCents: -3000, categoryId: groceries },
+      { spaceId: IDS.HOME, amountCents: -2000 },
+    ])
+    const inn = txn(w, IDS.SAVINGS, 5000)
+    linkTransfer(w.deps, w.actors.ann, IDS.HOME, out, inn)
+    expect(categories(w, out)).toEqual([groceries, null])
+    unlinkTransfer(w.deps, w.actors.ann, IDS.HOME, out)
+    expect(categories(w, out)).toEqual([groceries, null])
+  })
+
+  /**
+   * Inputs:   a linked manual pair; delete the money-out side
+   * Expected: the remaining side is no longer a transfer: link gone, category cleared
+   */
+  it('clears the other side when one side is deleted', () => {
+    const w = makeLedgerWorld()
+    const out = txn(w, IDS.CHECKING, -5000)
+    const inn = txn(w, IDS.SAVINGS, 5000)
+    linkTransfer(w.deps, w.actors.ann, IDS.HOME, out, inn)
+    removeTransaction(w.deps, IDS.HOME, out)
+    expect(categories(w, inn)).toEqual([null])
+  })
+})
+
 describe('ledger invariants across all writes', () => {
   /**
    * Function: transactions.findInvariantViolations() after a mix of service writes

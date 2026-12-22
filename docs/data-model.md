@@ -57,6 +57,7 @@
 
 **transfer_links**: `id`, `from_transaction_id`, `to_transaction_id`, `created_by` (user | rule | auto)
 - Linked transactions count as transfers in reports, not as spending or income.
+- Linking (by hand or by rule) gives each side its Space's Transfer category. Unlinking, deleting one side, or a bank removing it leaves the other uncategorized. A transaction divided into several splits keeps its categories, as does a split in a Space the actor can't edit.
 
 > **Built in M4:** `rules` (with `created_by`, the person whose permissions limit "move to Space" and "link as transfer" when the rule runs, and structured JSON `conditions` / `actions` validated by `packages/shared/src/rules.ts`), `import_batches`, and `transactions.import_batch_id`. v1 reviews CSV rows in the browser before saving, so batches are written once, with status `done`; `pending` and `review` are reserved for a future stored-upload flow.
 

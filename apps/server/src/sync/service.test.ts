@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { LedgerError, createTransaction, updateTransaction } from '../ledger/service'
+import {
+  LedgerError,
+  createTransaction,
+  updateTransaction,
+  linkTransfer,
+  seedCategories,
+} from '../ledger/service'
 import { createRule } from '../rules/service'
 import { SimpleFinError } from '../simplefin/types'
 import { noon, sfAccount, sfTxn } from '../testing/fakeSimpleFin'
@@ -516,7 +522,8 @@ describe('syncConnection: pending reconciliation (step 5)', () => {
    * Function: syncConnection(...) (linked transfer on a vanished pending)
    * Inputs:   a pending outgoing transfer leg linked to a deposit on another account; the pending
    *           disappears
-   * Expected: the pending is removed and its transfer link is deleted (no dangling link)
+   * Expected: the pending is removed, its transfer link is deleted (no dangling link), and the
+   *           deposit loses the Transfer category, since it is no longer a transfer
    */
   it('unlinks a transfer when its pending side is removed', async () => {
     const { w, id, acct } = await setup()
@@ -543,16 +550,15 @@ describe('syncConnection: pending reconciliation (step 5)', () => {
       description: 'In',
     })
     const inId = w.repos.transactions.listForAccountSince('manual-sav', '2030-01-01')[0]!.txn.id
-    w.repos.transfers.create({
-      id: 'link-1',
-      fromTransactionId: out,
-      toTransactionId: inId,
-      createdBy: 'user',
-    })
+    seedCategories(w.deps, SPACE.HOME, 'personal')
+    linkTransfer(w.deps, w.admin, SPACE.HOME, out, inId)
+    const inCategory = () => w.repos.transactions.findById(inId)!.splits[0]!.categoryId
+    expect(inCategory()).not.toBeNull()
     w.advance(DAY)
     w.bank.returns([checking([])])
     await syncConnection(w.deps, id)
     expect(w.repos.transfers.findByTransaction(out)).toBeUndefined()
+    expect(inCategory()).toBeNull()
   })
 })
 

@@ -4,17 +4,12 @@ import type { Crypto } from '../crypto/index.js'
 import {
   LedgerError,
   announceTransaction,
+  dropTransferLink,
   type Actor,
   type Deps,
   isArchivedSpace,
 } from '../ledger/service.js'
-import type {
-  AccountRecord,
-  AccountType,
-  ConnectionRecord,
-  NewSplit,
-  TransactionWithSplits,
-} from '../repos/types.js'
+import type { AccountRecord, AccountType, ConnectionRecord, NewSplit } from '../repos/types.js'
 import type { SimpleFinAccount, SimpleFinClient, SimpleFinResult } from '../simplefin/types.js'
 import { SimpleFinError } from '../simplefin/types.js'
 import { applyRulesToTransaction } from '../rules/service.js'
@@ -321,10 +316,6 @@ function applyAccount(
   const existing = d.repos.transactions.listForAccountSince(acct.id, shiftDate(windowStart, -3))
   const plan = planSync({ incoming, existing, windowStart })
   const spaceId = acct.primarySpaceId!
-  const unlink = (t: TransactionWithSplits) => {
-    const link = d.repos.transfers.findByTransaction(t.txn.id)
-    if (link) d.repos.transfers.delete(link.id)
-  }
 
   for (const { incoming: inc, carryFrom } of plan.inserts) {
     const id = d.newId()
@@ -360,13 +351,16 @@ function applyAccount(
     s.inserted++
     created.push(id)
     if (carryFrom) {
-      unlink(carryFrom)
+      const link = d.repos.transfers.findByTransaction(carryFrom.txn.id)
+      if (link) d.repos.transfers.delete(link.id)
       d.repos.transactions.update(carryFrom.txn.id, { status: 'removed', supersededBy: id })
       s.carriedOver++
-    } else if (applyRulesToTransaction(d, id).changed) {
+    } else {
       // A brand-new bank transaction: let the Space's rules categorize it. (One that inherited a
       // pending transaction's splits is already categorized by a person, so rules leave it.)
-      s.ruled++
+      const applied = applyRulesToTransaction(d, id)
+      if (applied.changed) s.ruled++
+      if (applied.otherChangedId) changed.push(applied.otherChangedId)
     }
   }
   for (const u of plan.updates) {
@@ -389,7 +383,7 @@ function applyAccount(
     changed.push(u.existing.txn.id)
   }
   for (const r of plan.removals) {
-    unlink(r)
+    changed.push(...dropTransferLink(d, r.txn.id))
     d.repos.transactions.update(r.txn.id, { status: 'removed' })
     s.removed++
     changed.push(r.txn.id)
