@@ -9,7 +9,7 @@ import type {
 } from '@pond/shared'
 import { computed, ref, watch } from 'vue'
 import { api } from '../../api'
-import { FormDialog, MoneyAmount, MoneyInput } from '../common'
+import { CategorySelect, FormDialog, MoneyAmount, MoneyInput } from '../common'
 import { useAction } from '../../composables/useAction'
 import { useSpaceApi } from '../../composables/useSpaceApi'
 import { useSpacesStore } from '../../stores/spaces'
@@ -111,13 +111,11 @@ async function loadCats(spaceId: string | null) {
 const targetSpaceId = computed(
   () => acts.value.find((a) => a.type === 'move_to_space')?.spaceId ?? space.spaceId.value,
 )
-const categoryItems = computed(() => {
-  const list =
-    targetSpaceId.value === space.spaceId.value
-      ? props.categories
-      : (otherCats.value[targetSpaceId.value ?? ''] ?? [])
-  return list.map((c) => ({ title: c.name, value: c.id }))
-})
+const targetCategories = computed(() =>
+  targetSpaceId.value === space.spaceId.value
+    ? props.categories
+    : (otherCats.value[targetSpaceId.value ?? ''] ?? []),
+)
 
 watch(open, async (isOpen) => {
   if (!isOpen) return
@@ -369,11 +367,10 @@ const amountOf = (t: TransactionView) => (t.kind === 'full' ? t.amountCents : 0)
         density="compact"
         style="min-width: 200px; flex: 2"
       />
-      <v-select
+      <CategorySelect
         v-else-if="a.type === 'set_category'"
         v-model="a.categoryId"
-        :items="categoryItems"
-        label="Category"
+        :categories="targetCategories"
         density="compact"
         style="min-width: 200px; flex: 2"
       />
