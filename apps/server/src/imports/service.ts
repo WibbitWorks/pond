@@ -211,8 +211,10 @@ export async function commitImport(
     // One save per batch rather than per row.
     d.repos.transaction(() => {
       for (const id of ids) {
-        if (applyRulesToTransaction(d, id).changed) rulesApplied++
+        const applied = applyRulesToTransaction(d, id)
+        if (applied.changed) rulesApplied++
         announceTransaction(d, 'transaction.created', id) // after rules, so pads see the final state
+        if (applied.otherChangedId) announceTransaction(d, 'split.changed', applied.otherChangedId)
       }
     })
   }

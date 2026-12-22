@@ -74,7 +74,8 @@ async function link() {
   >
     <p class="mb-3 text-body-2">
       Find the matching
-      <MoneyAmount :cents="-transaction.amountCents" /> on a different account.
+      <MoneyAmount :cents="-transaction.amountCents" /> on a different account. Both will get the
+      Transfer category.
     </p>
     <v-radio-group v-model="chosen" hide-details>
       <v-radio v-for="c in candidates" :key="c.id" :value="c.id">

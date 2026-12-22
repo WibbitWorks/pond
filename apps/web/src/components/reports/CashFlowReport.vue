@@ -43,8 +43,7 @@ watch([span, space.spaceId], load)
     <ReportNotes :other-currency-accounts="report.otherCurrencyAccounts">
       <template v-if="report.uncategorizedCount"
         >{{ report.uncategorizedCount }} amount(s) have no category yet. They are counted as money
-        in or out by their direction, so moving money between your own accounts may show up until it
-        is linked as a transfer.
+        in or out by their direction.
         <router-link to="/transactions">Review transactions</router-link></template
       >
     </ReportNotes>
@@ -66,6 +65,11 @@ watch([span, space.spaceId], load)
           </div>
         </div>
       </div>
+      <p class="text-body-2 text-medium-emphasis mb-4">
+        Money moved between your own accounts isn't counted here, but only if it's linked as a
+        transfer or categorized as Transfer. Otherwise it shows up as money in and money out.
+        <router-link to="/transactions">Link transfers</router-link>
+      </p>
       <CashFlowChart :months="report.months" :currency="space.currency.value" />
       <v-table density="compact" class="mt-4 money-table">
         <thead>

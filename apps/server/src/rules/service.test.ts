@@ -352,6 +352,27 @@ describe('applyRulesToTransaction: link as transfer', () => {
       toTransactionId: inn,
       createdBy: 'rule',
     })
+    const transfer = w.category('HOME', 'Transfer')
+    for (const id of [out, inn])
+      expect(w.repos.transactions.findById(id)!.splits[0]!.categoryId).toBe(transfer)
+  })
+  /**
+   * Inputs:   a linked pair, then the rules run on the money-in side, which matches a
+   *           "set category Other Income" rule
+   * Expected: it keeps the Transfer category, so the pair stays out of cash flow
+   */
+  it('does not recategorize a side that is already linked', () => {
+    const { w, out } = setup()
+    const inn = newTxn(w, 'DEPOSIT', 50000, IDS.SAVINGS)
+    applyRulesToTransaction(w.deps, out)
+    rule(w, 'ann', {
+      conditions: [contains('deposit')],
+      actions: [{ type: 'set_category', categoryId: w.category('HOME', 'Other Income') }],
+    })
+    applyRulesToTransaction(w.deps, inn)
+    expect(w.repos.transactions.findById(inn)!.splits[0]!.categoryId).toBe(
+      w.category('HOME', 'Transfer'),
+    )
   })
   /**
    * Inputs:   two possible +50000 matches; and none

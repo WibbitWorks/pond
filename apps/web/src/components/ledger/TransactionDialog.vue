@@ -223,7 +223,8 @@ async function unlink() {
     await space.del(`/transfers/${props.transaction!.id}`)
     return true
   })
-  if (done) transfer.value = null
+  // Unlinking clears the Transfer category, so close rather than keep showing the old one.
+  if (done) afterLinked()
 }
 function afterLinked() {
   emit('saved')

@@ -448,12 +448,13 @@ export function removeTransaction(d: Deps, spaceId: string, txnId: string): void
   const found = editableTxn(d, spaceId, txnId)
   if (found.txn.source !== 'manual') throw new LedgerError(409, 'not_manual')
   assertNoArchivedSplit(d.repos, found.splits)
-  d.repos.transaction(() => {
-    const link = d.repos.transfers.findByTransaction(txnId)
-    if (link) d.repos.transfers.delete(link.id)
+  const changed = d.repos.transaction(() => {
+    const others = dropTransferLink(d, txnId)
     d.repos.transactions.update(txnId, { status: 'removed' })
+    return others
   })
   announceTransaction(d, 'transaction.updated', txnId)
+  announceRecategorized(d, changed)
 }
 
 export function getTransaction(d: Deps, spaceId: string, txnId: string) {
@@ -483,6 +484,45 @@ export function listTransactions(d: Deps, spaceId: string, q: TransactionQuery) 
 
 // ---------- Transfers ----------
 
+/**
+ * Sets or clears the Transfer category on the sides of a transfer. Only a plain one-split
+ * transaction is touched (parts a person divided up are left as they are), and only in a Space
+ * `mayChange` allows. Returns the ids that changed, for the caller to announce.
+ */
+export function setTransferCategory(
+  d: Deps,
+  txnIds: string[],
+  linked: boolean,
+  mayChange: (spaceId: string) => boolean,
+): string[] {
+  const changed: string[] = []
+  for (const id of txnIds) {
+    const splits = d.repos.transactions.findById(id)?.splits
+    if (splits?.length !== 1) continue
+    const { spaceId, categoryId, amountCents, memo, reimbursable } = splits[0]!
+    if (!mayChange(spaceId)) continue
+    const current = categoryId ? d.repos.categories.findById(categoryId) : undefined
+    // Linking: nothing to do if it already is a transfer. Unlinking: only undo a transfer one.
+    if ((current?.kind === 'transfer') === linked) continue
+    const next = linked
+      ? d.repos.categories.listForSpace(spaceId).find((c) => c.kind === 'transfer')?.id
+      : null
+    if (next === undefined) continue // the Space has no Transfer category to give it
+    d.repos.transactions.update(id, {}, [
+      { id: d.newId(), spaceId, categoryId: next, amountCents, memo, reimbursable },
+    ])
+    changed.push(id)
+  }
+  return changed
+}
+
+const announceRecategorized = (d: Deps, txnIds: string[]) => {
+  for (const id of txnIds) {
+    announceTransaction(d, 'transaction.updated', id)
+    announceTransaction(d, 'split.changed', id)
+  }
+}
+
 /** Links a money-out transaction and a money-in transaction on different accounts as one transfer. */
 export function linkTransfer(d: Deps, actor: Actor, spaceId: string, aId: string, bId: string) {
   const load = (id: string) => {
@@ -505,12 +545,16 @@ export function linkTransfer(d: Deps, actor: Actor, spaceId: string, aId: string
   }
   const { from, to } = orientTransfer(a, b)
   const id = d.newId()
-  d.repos.transfers.create({
-    id,
-    fromTransactionId: from.txn.id,
-    toTransactionId: to.txn.id,
-    createdBy: 'user',
+  const changed = d.repos.transaction(() => {
+    d.repos.transfers.create({
+      id,
+      fromTransactionId: from.txn.id,
+      toTransactionId: to.txn.id,
+      createdBy: 'user',
+    })
+    return setTransferCategory(d, [aId, bId], true, (sp) => canEditSpace(d.repos, actor, sp))
   })
+  announceRecategorized(d, changed)
   return { id, fromTransactionId: from.txn.id, toTransactionId: to.txn.id }
 }
 
@@ -526,5 +570,23 @@ export function unlinkTransfer(d: Deps, actor: Actor, spaceId: string, txnId: st
     const sp = side?.account.primarySpaceId
     if (!sp || !canEditSpace(d.repos, actor, sp)) throw new LedgerError(403, 'forbidden')
   }
+  const changed = d.repos.transaction(() => {
+    d.repos.transfers.delete(link.id)
+    return setTransferCategory(d, [link.fromTransactionId, link.toTransactionId], false, (sp) =>
+      canEditSpace(d.repos, actor, sp),
+    )
+  })
+  announceRecategorized(d, changed)
+}
+
+/**
+ * For a transaction that is going away (deleted, or gone from the bank): drops its transfer
+ * link, and the other side stops being a transfer. Returns the ids that changed.
+ */
+export function dropTransferLink(d: Deps, goneId: string): string[] {
+  const link = d.repos.transfers.findByTransaction(goneId)
+  if (!link) return []
   d.repos.transfers.delete(link.id)
+  const other = link.fromTransactionId === goneId ? link.toTransactionId : link.fromTransactionId
+  return setTransferCategory(d, [other], false, (sp) => !isArchivedSpace(d.repos, sp))
 }

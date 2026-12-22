@@ -13,6 +13,7 @@ import {
   canEditSpace,
   hasArchivedSplit,
   isArchivedSpace,
+  setTransferCategory,
   type Actor,
   type Deps,
 } from '../ledger/service.js'
@@ -142,6 +143,8 @@ const findRule = (d: Deps, ruleId: string): RuleRecord | undefined => d.repos.ru
 export interface RuleApplication {
   changed: boolean
   linkedTransfer: boolean
+  /** The other side of a new link, when it changed too, so the caller can announce it. */
+  otherChangedId?: string
 }
 
 /**
@@ -172,7 +175,8 @@ export function applyRulesToTransaction(d: Deps, txnId: string): RuleApplication
     }
   }
   let categoryId: string | null | undefined
-  if (outcome.categoryId) {
+  // A linked transfer keeps its Transfer category.
+  if (outcome.categoryId && !d.repos.transfers.findByTransaction(txnId)) {
     const cat = d.repos.categories.findById(outcome.categoryId)
     if (cat && cat.archivedAt === null && cat.spaceId === targetSpace) categoryId = cat.id
   }
@@ -204,14 +208,23 @@ export function applyRulesToTransaction(d: Deps, txnId: string): RuleApplication
   }
   if (Object.keys(patch).length > 0 || splits) d.repos.transactions.update(txnId, patch, splits)
 
-  let linkedTransfer = false
-  if (outcome.linkTransfer) linkedTransfer = tryAutoLink(d, found, outcome.from.linkTransfer)
-  return { changed: changed || linkedTransfer, linkedTransfer }
+  const otherId = outcome.linkTransfer
+    ? tryAutoLink(d, found, outcome.from.linkTransfer)
+    : undefined
+  const linkedTransfer = otherId !== undefined
+  return { changed: changed || linkedTransfer, linkedTransfer, otherChangedId: otherId }
 }
 
-/** Links to the single matching opposite transaction on another account, if there is exactly one. */
-function tryAutoLink(d: Deps, found: TransactionWithSplits, ruleId: string | undefined): boolean {
-  if (d.repos.transfers.findByTransaction(found.txn.id)) return false
+/**
+ * Links to the single matching opposite transaction on another account, if there is exactly one,
+ * and returns its id.
+ */
+function tryAutoLink(
+  d: Deps,
+  found: TransactionWithSplits,
+  ruleId: string | undefined,
+): string | undefined {
+  if (d.repos.transfers.findByTransaction(found.txn.id)) return
   const candidates = d.repos.transactions
     .findOppositeCandidates({
       amountCents: -found.txn.amountCents,
@@ -225,11 +238,11 @@ function tryAutoLink(d: Deps, found: TransactionWithSplits, ruleId: string | und
       (c) =>
         c.account.primarySpaceId !== null && creatorCanEdit(d, ruleId, c.account.primarySpaceId),
     )
-  if (candidates.length !== 1) return false // none, or ambiguous: leave it for a person
+  if (candidates.length !== 1) return // none, or ambiguous: leave it for a person
   const other = candidates[0]!
   const a = { txn: found.txn, account: found.account }
   const b = { txn: other.txn, account: other.account }
-  if (checkTransferPair(a, b)) return false
+  if (checkTransferPair(a, b)) return
   const { from, to } = orientTransfer(a, b)
   d.repos.transfers.create({
     id: d.newId(),
@@ -237,7 +250,8 @@ function tryAutoLink(d: Deps, found: TransactionWithSplits, ruleId: string | und
     toTransactionId: to.txn.id,
     createdBy: 'rule',
   })
-  return true
+  setTransferCategory(d, [found.txn.id, other.txn.id], true, (sp) => creatorCanEdit(d, ruleId, sp))
+  return other.txn.id
 }
 
 /** Transactions on this Space's own accounts that rules may still change: untouched and uncategorized. */
@@ -270,9 +284,11 @@ export function runRulesOnExisting(d: Deps, spaceId: string): RuleRunSummary {
   for (const t of eligibleTransactions(d, spaceId, RUN_LIMIT)) ids.push(t.txn.id)
   for (const id of ids) {
     summary.examined++
-    if (applyRulesToTransaction(d, id).changed) {
+    const applied = applyRulesToTransaction(d, id)
+    if (applied.changed) {
       summary.changed++
       announceTransaction(d, 'split.changed', id)
+      if (applied.otherChangedId) announceTransaction(d, 'split.changed', applied.otherChangedId)
     }
   }
   return summary
