@@ -45,7 +45,6 @@ v1 gives every new business Space the same list of plain category names with no 
 - **Account detail page** with its balance history and transactions (and the LilyPad account panel).
 - **All Spaces together**, such as one household net worth.
 - **Currency conversion** (v1 leaves other currencies out).
-- **Click a category** in a report to see its transactions.
 
 ## Startup passphrase (locking the master key)
 Not in v1 (decided 2026-11-25). The idea: wrap the master key with a key made from a passphrase (Argon2id). After each start Pond stays locked, allowing nothing but unlocking, until an admin enters it. This needs its own design first:
@@ -102,9 +101,6 @@ Noticed by the owner: a rule should be able to apply to one chosen account or to
 
 ## "And" and "or" in a rule's conditions
 Noticed by the owner: a rule's conditions should be able to say "and" or "or", such as payee contains A or B, or payee contains A and the amount is over a limit. Keep it simple by default: a rule with one condition, or conditions that all must match, works as it does today, and "or" is something a person adds only when they need it.
-
-## Net worth: leave out archived accounts that are empty
-Noticed by the owner: the "Accounts counted" list on the net worth report shows accounts that were archived and have no balance ("No balance yet"). You're right that they only add clutter, and `data-model.md` already says an archived account counts only until the day it was archived. Hide an archived account from that list when it has no balance (and never counted toward net worth). Keep one that has history, since it still explains earlier months, perhaps in a collapsed "Archived accounts" part.
 
 ## Delete an account that has nothing in it
 Noticed by the owner: after setting up accounts by hand and then connecting SimpleFIN, Pond made new accounts instead of letting the person attach the bank's accounts to the ones they'd made. The only way to tidy up was to archive the empty ones, which still leave traces in lists. Two ideas, the first being more important:

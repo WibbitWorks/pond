@@ -1,3 +1,4 @@
+import { NO_CATEGORY } from '@pond/shared'
 import { createMemoryPadStore } from '@pond/sdk/testing'
 import type { SplitSumRow } from '@pond/sdk'
 import { checkSplits } from '../ledger/splits.js'
@@ -503,7 +504,21 @@ export function createFakeRepos(now: () => Date = () => new Date(), schemaVersio
             if (acct.primarySpaceId !== spaceId && !sp.some((x) => x.spaceId === spaceId))
               return false
             if (f.accountId && t.accountId !== f.accountId) return false
-            if (f.categoryId && !sp.some((x) => x.categoryId === f.categoryId)) return false
+            const inCategory = (x: (typeof sp)[number]) =>
+              f.categoryId === NO_CATEGORY
+                ? x.categoryId === null &&
+                  x.spaceId === spaceId &&
+                  (!f.spending || x.amountCents < 0)
+                : x.categoryId === f.categoryId
+            if (f.categoryId && !sp.some(inCategory)) return false
+            if (
+              f.spending &&
+              (acct.currency !== spaces.get(spaceId)?.currency ||
+                [...links.values()].some(
+                  (l) => l.fromTransactionId === t.id || l.toTransactionId === t.id,
+                ))
+            )
+              return false
             if (f.from && t.date < f.from) return false
             if (f.to && t.date > f.to) return false
             if (q) {

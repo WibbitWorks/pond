@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { formatMoney, type SpendingReport } from '@pond/shared'
+import { formatMoney, NO_CATEGORY, type SpendingReport } from '@pond/shared'
 import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { sharePercent } from '../../composables/charts'
 import { spendingPeriods } from '../../composables/reportPeriods'
 import { useAction } from '../../composables/useAction'
@@ -11,7 +12,11 @@ import ReportNotes from './ReportNotes.vue'
 const space = useSpaceApi()
 const { busy, error, run } = useAction()
 const periods = spendingPeriods()
-const picked = ref('month')
+const route = useRoute()
+const router = useRouter()
+// The period is in the address, so coming back from the transactions keeps it.
+const picked = ref((periods.find((p) => p.key === route.query.period) ?? periods[0]!).key)
+watch(picked, (period) => void router.replace({ query: { ...route.query, period } }))
 const report = ref<SpendingReport | null>(null)
 const money = (cents: number) => formatMoney(cents, space.currency.value)
 const positive = computed(
@@ -20,6 +25,15 @@ const positive = computed(
 const largest = computed(() => Math.max(0, ...(report.value?.lines.map((l) => l.cents) ?? [])))
 const width = (cents: number) =>
   largest.value > 0 && cents > 0 ? (cents / largest.value) * 100 : 0
+
+/** The transactions behind one line. */
+const behind = (categoryId: string | null) => {
+  const { from, to } = report.value!
+  return {
+    path: '/transactions',
+    query: { categoryId: categoryId ?? NO_CATEGORY, from, to, spending: '1' },
+  }
+}
 
 async function load() {
   const p = periods.find((x) => x.key === picked.value)!
@@ -65,7 +79,9 @@ watch([picked, space.spaceId], load)
         </thead>
         <tbody>
           <tr v-for="l in report.lines" :key="l.categoryId ?? 'none'">
-            <th scope="row">{{ l.name }}</th>
+            <th scope="row">
+              <router-link :to="behind(l.categoryId)">{{ l.name }}</router-link>
+            </th>
             <td class="track" aria-hidden="true">
               <span :style="{ width: `${width(l.cents)}%` }" />
             </td>
@@ -92,6 +108,11 @@ watch([picked, space.spaceId], load)
   width: 1%;
   min-width: 130px;
   white-space: nowrap;
+}
+.spending th a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .track {
   width: 99%;

@@ -853,6 +853,31 @@ export function repoContract(label: string, make: () => Repos): void {
     })
 
     /**
+     * Function: transactions.listForSpace(spaceId, filters, page) (report drill-down)
+     * Inputs:   S1 with t1..t3, a $40 uncategorized deposit t5, and uncategorized payment t6
+     *           linked as a transfer; filtered by no category, then as a spending report counts
+     * Expected: "none" matches every uncategorized one; with spending, only money out that isn't
+     *           a transfer; spending with a category leaves the category's own rows
+     */
+    it('filters to no category, and to what a spending report counts', () => {
+      const { r, add } = seedList()
+      add('t5', 'A1', '2030-01-14', 4000)
+      add('t6', 'A1', '2030-01-15', -700)
+      add('t7', 'A2', '2030-01-15', 700)
+      r.transfers.create({
+        id: 'l1',
+        fromTransactionId: 't6',
+        toTransactionId: 't7',
+        createdBy: 'user',
+      })
+      const ids = (f: Parameters<typeof r.transactions.listForSpace>[1]) =>
+        r.transactions.listForSpace('S1', f, { limit: 50, offset: 0 }).rows.map((x) => x.txn.id)
+      expect(ids({ categoryId: 'none' })).toEqual(['t6', 't5', 't3', 't2'])
+      expect(ids({ categoryId: 'none', spending: '1' })).toEqual(['t3', 't2'])
+      expect(ids({ categoryId: 'groc', spending: '1' })).toEqual(['t1'])
+    })
+
+    /**
      * Function: transactions.listForSpace(spaceId, filters, page) (removed transactions)
      * Inputs:   t2 marked status "removed"
      * Expected: t2 no longer listed and not counted in the total
