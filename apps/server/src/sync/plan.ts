@@ -30,7 +30,13 @@ export interface PlannedUpdate {
   /** The amount changed and there is exactly one split: it follows the new amount. */
   resplit: boolean
 }
+/** A transaction a person entered or imported that the bank has now sent too. */
+export interface PlannedAdoption {
+  existing: TransactionWithSplits
+  incoming: Incoming
+}
 export interface SyncPlan {
+  adoptions: PlannedAdoption[]
   inserts: PlannedInsert[]
   updates: PlannedUpdate[]
   /** Pending transactions that vanished: marked removed. */
@@ -40,6 +46,8 @@ export interface SyncPlan {
 }
 
 export const CARRY_OVER_DAYS = 5
+/** How far apart a typed-in date and the bank's may be and still mean the same payment. */
+export const ADOPT_DAYS = 3
 
 export function epochToDate(epochSeconds: number, timeZone: string): string {
   return new Intl.DateTimeFormat('en-CA', {
@@ -86,6 +94,33 @@ export function descriptionsSimilar(a: string, b: string): boolean {
 
 const dayNumber = (d: string) => Math.floor(Date.parse(`${d}T00:00:00Z`) / 86_400_000)
 const daysBetween = (a: string, b: string) => Math.abs(dayNumber(a) - dayNumber(b))
+
+/**
+ * On an account's first bank transactions, pairs each with one already there by hand or from a
+ * file: same amount, dates close, each used once. The closest date wins, then similar text.
+ */
+function adopt(fresh: Incoming[], existing: TransactionWithSplits[]): PlannedAdoption[] {
+  if (existing.some((e) => e.txn.externalId !== null)) return []
+  const mine = existing.filter((e) => e.txn.status === 'active' && e.txn.source !== 'simplefin')
+  const pairs = fresh.flatMap((incoming) =>
+    mine
+      .filter((e) => e.txn.amountCents === incoming.amountCents)
+      .map((e) => ({
+        existing: e,
+        incoming,
+        days: daysBetween(e.txn.date, incoming.date),
+        alike: descriptionsSimilar(e.txn.descriptionRaw, incoming.description),
+      }))
+      .filter((p) => p.days <= ADOPT_DAYS),
+  )
+  pairs.sort((a, b) => a.days - b.days || Number(b.alike) - Number(a.alike))
+  const used = new Set<object>()
+  return pairs.flatMap(({ existing: e, incoming }) => {
+    if (used.has(e) || used.has(incoming)) return []
+    used.add(e).add(incoming)
+    return [{ existing: e, incoming }]
+  })
+}
 
 export function planSync(input: {
   incoming: Incoming[]
@@ -143,9 +178,13 @@ export function planSync(input: {
       (e.txn.status === 'removed' || e.txn.date >= windowStart),
   )
 
+  const adoptions = adopt(fresh, existing)
+  const adopted = new Set(adoptions.map((a) => a.incoming))
+
   const claimed = new Set<string>()
   const inserts: PlannedInsert[] = []
   for (const inc of fresh) {
+    if (adopted.has(inc)) continue
     let carryFrom: TransactionWithSplits | undefined
     if (!inc.pending) {
       let best: { e: TransactionWithSplits; days: number } | undefined
@@ -172,5 +211,5 @@ export function planSync(input: {
     else removals.push(e)
   }
 
-  return { inserts, updates, removals, reviewFlags: [...reviewFlags.values()] }
+  return { adoptions, inserts, updates, removals, reviewFlags: [...reviewFlags.values()] }
 }

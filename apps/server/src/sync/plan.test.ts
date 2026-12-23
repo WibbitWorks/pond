@@ -123,7 +123,7 @@ describe('planSync: new, unchanged and changed transactions', () => {
    */
   it('does nothing for a transaction it already has', () => {
     const p = plan([inc({ externalId: 'T1' })], [held('t1')])
-    expect(p).toEqual({ inserts: [], updates: [], removals: [], reviewFlags: [] })
+    expect(p).toEqual({ adoptions: [], inserts: [], updates: [], removals: [], reviewFlags: [] })
   })
   /**
    * Inputs:   a held pending transaction whose bank id now arrives posted, with a new date and text
@@ -201,7 +201,7 @@ describe('planSync: pending reconciliation (architecture.md, sync flow step 5)',
    */
   it('leaves pending transactions from before the fetch window alone', () => {
     const p = plan([], [pending({ date: '2029-12-20' })])
-    expect(p).toEqual({ inserts: [], updates: [], removals: [], reviewFlags: [] })
+    expect(p).toEqual({ adoptions: [], inserts: [], updates: [], removals: [], reviewFlags: [] })
   })
   /**
    * Inputs:   a vanished pending split -600 Groceries / -400 other, and a new posted transaction
@@ -260,5 +260,42 @@ describe('planSync: pending reconciliation (architecture.md, sync flow step 5)',
     const p = plan([inc({ externalId: 'POSTED' })], [a, b])
     expect(p.inserts[0]!.carryFrom).toBeDefined()
     expect(p.removals).toHaveLength(1)
+  })
+})
+
+describe('planSync: transactions already entered by hand', () => {
+  const typed = (id: string, over: Partial<TransactionRecord> = {}) =>
+    held(id, { externalId: null, source: 'manual', ...over })
+  const plan = (incoming: Incoming[], existing: TransactionWithSplits[]) =>
+    planSync({ incoming, existing, windowStart: WINDOW })
+
+  /**
+   * Function: planSync (adoption)
+   * Inputs:   two typed -10.00 payments (Jan 9, Jan 10) and one from Jan 1; the bank reports
+   *           -10.00 on Jan 10 twice, then once more
+   * Expected: each typed one near enough is used once, closest date first; the third is new; the
+   *           Jan 1 one is too far apart
+   */
+  it('pairs each with one bank transaction of the same amount and nearly the same day', () => {
+    const p = plan(
+      [inc({ externalId: 'X' }), inc({ externalId: 'Y' }), inc({ externalId: 'Z' })],
+      [typed('a', { date: '2030-01-09' }), typed('b'), typed('c', { date: '2030-01-01' })],
+    )
+    expect(p.adoptions.map((a) => [a.existing.txn.id, a.incoming.externalId])).toEqual([
+      ['b', 'X'],
+      ['a', 'Y'],
+    ])
+    expect(p.inserts.map((i) => i.incoming.externalId)).toEqual(['Z'])
+  })
+
+  /**
+   * Function: planSync (adoption only on the first bank transactions)
+   * Inputs:   an account that already has a bank transaction, plus a typed one like the new one
+   * Expected: nothing adopted; the new one is inserted
+   */
+  it('leaves typed entries alone once the bank has fed the account', () => {
+    const p = plan([inc({ externalId: 'X' })], [held('old', { amountCents: -1 }), typed('a')])
+    expect(p.adoptions).toEqual([])
+    expect(p.inserts).toHaveLength(1)
   })
 })

@@ -365,6 +365,12 @@ export function createFakeRepos(now: () => Date = () => new Date(), schemaVersio
         const a = accounts.get(id)
         if (a) accounts.set(id, { ...a, ...patch })
       },
+      delete(id) {
+        if ([...txns.values()].some((t) => t.accountId === id))
+          throw new MissingParentError('transactions still belong to this account')
+        for (const b of [...balances.values()]) if (b.accountId === id) balances.delete(b.id)
+        accounts.delete(id)
+      },
       findByExternal: (connectionId, externalId) =>
         [...accounts.values()].find(
           (a) => a.connectionId === connectionId && a.externalId === externalId,

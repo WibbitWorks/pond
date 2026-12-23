@@ -495,6 +495,26 @@ export function repoContract(label: string, make: () => Repos): void {
     })
 
     /**
+     * Function: accounts.delete
+     * Inputs:   an account with a balance and no transactions
+     * Expected: the account and its balance history are gone
+     */
+    it('deletes an unused account with its balances', () => {
+      const r = ledgerWorld()
+      r.accounts.create(buildAccount({ id: 'spare', primarySpaceId: 'S1' }))
+      r.balances.upsert({
+        id: 'b1',
+        accountId: 'spare',
+        date: '2030-01-01',
+        balanceCents: 1,
+        source: 'sync',
+      })
+      r.accounts.delete('spare')
+      expect(r.accounts.findById('spare')).toBeUndefined()
+      expect(r.balances.listForAccount('spare')).toEqual([])
+    })
+
+    /**
      * Function: accounts.create(account)
      * Inputs:   an account whose primary Space doesn't exist
      * Expected: throws MissingParentError

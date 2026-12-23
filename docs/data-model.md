@@ -37,6 +37,8 @@
 **accounts**: `id`, `connection_id?` (null for manual), `external_id?` (SimpleFIN account id), `institution_name?`, `name`, `nickname?`, `type` (checking | savings | credit_card | loan | brokerage | retirement | cash | property | other), `currency`, `primary_space_id?`, `is_manual`, `include_in_net_worth`, `sync_enabled`, `hidden`, `last_four?`, `archived_at?`
 - unique (`connection_id`, `external_id`)
 - Manual accounts work exactly like synced ones, minus sync.
+- **Matching:** a bank account that isn't tracked yet can be matched to an account made by hand (same currency, in use). The hand-made account keeps its name, Space and history and takes the bank's `connection_id` and `external_id`; the unused row made for the bank account is deleted. It can't be undone.
+- On an account's first bank transactions, ones already entered by hand or imported (same amount, dates within 3 days, each used once) become the bank's instead of being added twice. They take the bank's date and description; what was typed stays as the payee if that was empty.
 
 > **Built in M2:** `accounts`, `balance_snapshots`, `transactions`, `splits`, `categories`, `transfer_links`. Two columns arrive with the milestones that need their parent tables, as `ADD COLUMN` migrations: `accounts.connection_id` (+ the `(connection_id, external_id)` unique index) in M3, and `transactions.import_batch_id` in M4. `transfer_links` is unique on `from_transaction_id` and on `to_transaction_id`, so a transaction is on at most one side of one link.
 

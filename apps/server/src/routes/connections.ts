@@ -7,6 +7,7 @@ import { LedgerError } from '../ledger/service.js'
 import { requireAdmin, requireAuth } from '../middleware/auth.js'
 import {
   assignAccount,
+  matchAccount,
   connectSimpleFin,
   connectionView,
   discoverAccounts,
@@ -98,6 +99,22 @@ export function connectionsRouter(ctx: AppContext): Router {
           String(req.params.connectionId),
           String(req.params.accountId),
           req.body,
+        ),
+      })
+    }),
+  )
+
+  r.post(
+    '/:connectionId/accounts/:accountId/match',
+    validateBody(z.object({ existingAccountId: z.string().min(1) })),
+    run((req, res) => {
+      res.json({
+        account: matchAccount(
+          deps,
+          actor(req),
+          String(req.params.connectionId),
+          String(req.params.accountId),
+          req.body.existingAccountId,
         ),
       })
     }),

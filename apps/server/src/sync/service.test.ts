@@ -8,6 +8,7 @@ import {
 } from '../ledger/service'
 import { createRule } from '../rules/service'
 import { SimpleFinError } from '../simplefin/types'
+import { buildAccount } from '../testing/factories'
 import { noon, sfAccount, sfTxn } from '../testing/fakeSimpleFin'
 import { SPACE, TOKEN, makeSyncWorld } from '../testing/syncWorld'
 import {
@@ -28,6 +29,7 @@ import {
   discoverAccounts,
   guessAccountType,
   listConnections,
+  matchAccount,
   disconnectConnection,
   syncAll,
   syncConnection,
@@ -1281,4 +1283,84 @@ describe('SimpleFIN history in slices', () => {
 
   const used = (w: ReturnType<typeof makeSyncWorld>, id: string) =>
     (w.repos.settings.get('global', '', `simplefin.requests.${id}`) as number[]).length
+})
+
+describe('matchAccount (a bank account the person already made by hand)', () => {
+  const setup = async () => {
+    const w = makeSyncWorld()
+    w.repos.accounts.create(
+      buildAccount({ id: 'mine', name: 'My checking', primarySpaceId: SPACE.HOME }),
+    )
+    const typed = createTransaction(w.deps, w.admin, SPACE.HOME, {
+      accountId: 'mine',
+      date: '2030-01-09',
+      amountCents: -1000,
+      description: 'coffee with Sam',
+    })
+    const id = await w.connect([checking()])
+    const found = w.repos.accounts.findByExternal(id, 'ACT-1')!.id
+    return { w, id, found, typed: typed.id }
+  }
+
+  /**
+   * Function: listConnections, matchAccount(deps, actor, connectionId, accountId, existingId),
+   *           then syncConnection
+   * Inputs:   a hand-made account holding a -10.00 coffee typed on Jan 9; a bank account reporting
+   *           -10.00 on Jan 10 (T1) and -5.00 (T2)
+   * Expected: the match is offered, then: one account left, fed by the bank; T1 is the typed
+   *           transaction (bank's date and text, the typed text kept as payee) and only T2 is new;
+   *           syncing again changes nothing
+   */
+  it('keeps the person’s account and doesn’t add what they already entered', async () => {
+    const { w, id, found, typed } = await setup()
+    expect(listConnections(w.deps)[0]!.accounts[0]!.matches).toEqual([
+      { id: 'mine', name: 'My checking', spaceId: SPACE.HOME },
+    ])
+    matchAccount(w.deps, w.admin, id, found, 'mine')
+    expect(w.repos.accounts.findById(found)).toBeUndefined()
+    expect(w.repos.accounts.findById('mine')).toMatchObject({
+      connectionId: id,
+      externalId: 'ACT-1',
+      isManual: false,
+      syncEnabled: true,
+    })
+    w.bank.returns([
+      checking([sfTxn({ id: 'T1' }), sfTxn({ id: 'T2', amountCents: -500, description: 'TEA' })]),
+    ])
+    expect(await syncConnection(w.deps, id)).toMatchObject({ inserted: 1, updated: 1 })
+    expect(w.repos.transactions.countForAccount('mine')).toBe(2)
+    expect(w.repos.transactions.findById(typed)!.txn).toMatchObject({
+      externalId: 'T1',
+      source: 'simplefin',
+      date: '2030-01-10',
+      descriptionRaw: 'COFFEE SHOP',
+      payee: 'coffee with Sam',
+    })
+    expect(await syncConnection(w.deps, id)).toMatchObject({ inserted: 0, updated: 0 })
+  })
+
+  /**
+   * Function: matchAccount (refusals)
+   * Inputs:   a bank account already given a Space; an unknown account; a euro account; an
+   *           archived one
+   * Expected: "has_transactions" for the tracked one, "cannot_match" for the others; nothing moves
+   */
+  it('refuses a tracked bank account and accounts that can’t take it', async () => {
+    const { w, id, found } = await setup()
+    w.repos.accounts.create(
+      buildAccount({ id: 'eur', currency: 'EUR', primarySpaceId: SPACE.HOME }),
+    )
+    w.repos.accounts.create(buildAccount({ id: 'old', primarySpaceId: SPACE.HOME }))
+    w.repos.accounts.update('old', { archivedAt: '2030-01-01T00:00:00.000Z' })
+    for (const other of ['ghost', 'eur', 'old']) {
+      expect(await codeOf(() => matchAccount(w.deps, w.admin, id, found, other)), other).toBe(
+        'cannot_match',
+      )
+    }
+    w.assign(id, 'ACT-1', 'HOME')
+    expect(await codeOf(() => matchAccount(w.deps, w.admin, id, found, 'mine'))).toBe(
+      'has_transactions',
+    )
+    expect(w.repos.accounts.findById('mine')!.connectionId).toBeNull()
+  })
 })

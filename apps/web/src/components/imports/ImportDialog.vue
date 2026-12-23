@@ -163,7 +163,20 @@ const headers = [
   { title: 'Status', key: 'status', sortable: false, width: '170px' },
 ]
 
+/** How many rows are being saved, while they are. */
+const saving = ref(0)
+
+/** From the sample: the columns are right and every row is checked, so take all the new ones. */
+async function importNow() {
+  skip.value = new Set()
+  includeDup.value = new Set()
+  // A column may have been changed a moment ago.
+  if (await loadPreview(true)) await commit()
+}
+
 async function commit() {
+  if (toImport.value === 0) return
+  saving.value = toImport.value
   const r = await run(() =>
     space.post<{ result: ImportResult }>('/imports', {
       accountId: accountId.value,
@@ -174,6 +187,7 @@ async function commit() {
       includeDuplicateRows: [...includeDup.value],
     }),
   )
+  saving.value = 0
   if (r) {
     result.value = r.result
     step.value = 'done'
@@ -194,18 +208,22 @@ const submit = () =>
   step.value === 'file'
     ? toMap()
     : step.value === 'map'
-      ? toReview()
+      ? importNow()
       : step.value === 'review'
         ? commit()
         : (open.value = false)
 const submitLabel = computed(
   () =>
-    ({ file: 'Next', map: 'Review rows', review: `Import ${toImport.value} rows`, done: 'Close' })[
-      step.value
-    ],
+    ({
+      file: 'Next',
+      map: `Import ${preview.value?.counts.new ?? 0} rows`,
+      review: `Import ${toImport.value} rows`,
+      done: 'Close',
+    })[step.value],
 )
 const submitDisabled = computed(() => {
   if (step.value === 'file') return !accountId.value || !csv.value
+  if (step.value === 'map') return !preview.value?.counts.new
   if (step.value === 'review') return toImport.value === 0
   return false
 })
@@ -400,8 +418,21 @@ const submitDisabled = computed(() => {
     </template>
 
     <template #actions-left>
-      <v-btn v-if="step === 'map'" variant="text" @click="step = 'file'">Back</v-btn>
+      <div v-if="saving" class="saving" role="status">
+        <div class="text-body-2 mb-1">Importing {{ saving.toLocaleString() }} transactions…</div>
+        <v-progress-linear indeterminate color="secondary" />
+      </div>
+      <template v-else-if="step === 'map'">
+        <v-btn variant="text" @click="step = 'file'">Back</v-btn>
+        <v-btn variant="text" :disabled="busy" @click="toReview">Review rows</v-btn>
+      </template>
       <v-btn v-else-if="step === 'review'" variant="text" @click="step = 'map'">Back</v-btn>
     </template>
   </FormDialog>
 </template>
+
+<style scoped>
+.saving {
+  flex: 0 1 280px;
+}
+</style>
