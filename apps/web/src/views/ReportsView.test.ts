@@ -96,6 +96,21 @@ describe('the Reports page', () => {
   })
 
   /**
+   * Function: a spending line's link to its transactions
+   * Inputs:   open /reports?report=spending&period=year with a category line and a no-category one
+   * Expected: each links to the transactions for that category (or none) and the report's dates,
+   *           counted as the report counts
+   */
+  it('links each spending line to its transactions', async () => {
+    const { w } = await open('/reports?report=spending&period=year')
+    const links = w.findAll('tbody a').map((a) => a.attributes('href'))
+    expect(links[0]).toBe('/transactions?categoryId=g&from=x&to=y&spending=1')
+    expect(links[1]).toBe('/transactions?categoryId=none&from=x&to=y&spending=1')
+    const asked = vi.mocked(api).mock.calls[0]![0] as string
+    expect(asked).toMatch(/from=\d{4}-01-01&to=\d{4}-12-31/)
+  })
+
+  /**
    * Function: "From your apps"
    * Inputs:   no apps running; then the Business and Personal apps running here
    * Expected: no section without apps; with them, each app's report is listed with the app's name

@@ -184,6 +184,28 @@ describe('netWorth', () => {
   })
 
   /**
+   * Function: netWorth with accounts archived this evening
+   * Inputs:   today 2030-03-15; Checking (with a balance) and Savings (never had one) archived at a
+   *           UTC time that is already 2030-03-16
+   * Expected: neither is listed or counted today; February still counts Checking and nothing is
+   *           marked missing
+   */
+  it('drops an account archived today, whatever the UTC date says', () => {
+    const { w, balance } = world()
+    balance(IDS.CHECKING, '2030-02-10', 10000)
+    const archivedAt = '2030-03-16T01:00:00.000Z'
+    w.repos.accounts.update(IDS.CHECKING, { archivedAt })
+    w.repos.accounts.update(IDS.SAVINGS, { archivedAt })
+    const r = netWorth(w.repos, IDS.HOME, '2030-03-15', 2)
+    expect(r.points.map((p) => [p.date, p.netCents, p.missing])).toEqual([
+      ['2030-02-28', 10000, 0],
+      ['2030-03-15', 0, 0],
+    ])
+    expect(r.accounts.map((a) => a.name)).not.toContain('Checking')
+    expect(r.accounts.map((a) => a.name)).not.toContain('Savings')
+  })
+
+  /**
    * Function: netWorth with no balances
    * Inputs:   a Space whose accounts have never had a balance
    * Expected: no points, and the accounts are listed without a balance

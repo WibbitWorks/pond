@@ -17,6 +17,7 @@ import {
 import { schemaVersion, type DbHandle } from '../db/index.js'
 import { newId as defaultNewId } from '../db/ids.js'
 import type { SplitSumRow } from '@pond/sdk'
+import { NO_CATEGORY } from '@pond/shared'
 import { createSqlitePadStore } from './padStore.js'
 import { checkSplits } from '../ledger/splits.js'
 import {
@@ -864,10 +865,22 @@ export function createDrizzleRepos(
                   .where(
                     and(
                       eq(splitsTable.transactionId, transactions.id),
-                      eq(splitsTable.categoryId, f.categoryId),
+                      f.categoryId === NO_CATEGORY
+                        ? and(
+                            isNull(splitsTable.categoryId),
+                            sql`+${splitsTable.spaceId} = ${spaceId}`,
+                            f.spending ? lt(splitsTable.amountCents, 0) : undefined,
+                          )
+                        : eq(splitsTable.categoryId, f.categoryId),
                     ),
                   ),
               )
+            : undefined,
+          f.spending
+            ? sql`NOT EXISTS (SELECT 1 FROM transfer_links l WHERE l.from_transaction_id = ${transactions.id} OR l.to_transaction_id = ${transactions.id})`
+            : undefined,
+          f.spending
+            ? sql`${accounts.currency} = (SELECT currency FROM spaces WHERE id = ${spaceId})`
             : undefined,
           f.from ? gte(transactions.date, f.from) : undefined,
           f.to ? lte(transactions.date, f.to) : undefined,

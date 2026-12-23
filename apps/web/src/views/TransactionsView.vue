@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { AccountView, CategoryView, FullTransactionView, TransactionView } from '@pond/shared'
-import { sumCents } from '@pond/shared'
+import { NO_CATEGORY, sumCents } from '@pond/shared'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { DataTable, MoneyAmount } from '../components/common'
@@ -15,9 +15,20 @@ const { busy, error, run } = useAction()
 
 const route = useRoute()
 const router = useRouter()
-/** The account named in the address, as set by the "Transactions" button on the Accounts page. */
-const linkedAccountId = () =>
-  typeof route.query.accountId === 'string' ? route.query.accountId : null
+/**
+ * The filters an address can name: the account from the Accounts page, and the category and dates
+ * from a report.
+ */
+const linked = () => {
+  const text = (v: unknown) => (typeof v === 'string' ? v : null)
+  return {
+    accountId: text(route.query.accountId),
+    categoryId: text(route.query.categoryId),
+    from: text(route.query.from) ?? '',
+    to: text(route.query.to) ?? '',
+    spending: route.query.spending === '1',
+  }
+}
 
 /** Archived ones too: their history can still be opened from the Accounts page. */
 const allAccounts = ref<AccountView[]>([])
@@ -33,7 +44,15 @@ const rows = ref<TransactionView[]>([])
 const total = ref(0)
 const page = ref(1)
 const perPage = 25
-const filters = ref({ accountId: linkedAccountId(), q: '', from: '', to: '' })
+const filters = ref({ ...linked(), q: '' })
+/** Archived ones are offered only while selected. */
+const categoryChoices = computed(() => [
+  { title: 'No category', value: NO_CATEGORY },
+  ...categories.value
+    .filter((c) => !c.archivedAt || c.id === filters.value.categoryId)
+    .map((c) => ({ title: c.name, value: c.id }))
+    .sort((a, b) => a.title.localeCompare(b.title)),
+])
 
 const importOpen = ref(false)
 const findOpen = ref(false)
@@ -81,6 +100,8 @@ async function load() {
     offset: String((page.value - 1) * perPage),
   })
   if (f.accountId) params.set('accountId', f.accountId)
+  if (f.categoryId) params.set('categoryId', f.categoryId)
+  if (f.categoryId && f.spending) params.set('spending', '1')
   if (f.q.trim()) params.set('q', f.q.trim())
   if (f.from) params.set('from', f.from)
   if (f.to) params.set('to', f.to)
@@ -99,10 +120,17 @@ onMounted(async () => {
 })
 watch(space.spaceId, async (_id, previous) => {
   page.value = 1
-  // No previous Space means the page is still starting up: keep the account from the address.
+  // No previous Space means the page is still starting up: keep the filters from the address.
   if (previous) {
-    filters.value = { accountId: null, q: '', from: '', to: '' }
-    if (route.query.accountId) await router.replace({ query: {} })
+    filters.value = {
+      accountId: null,
+      categoryId: null,
+      from: '',
+      to: '',
+      spending: false,
+      q: '',
+    }
+    if (Object.keys(route.query).length) await router.replace({ query: {} })
   }
   await loadLookups()
   await load()
@@ -110,8 +138,8 @@ watch(space.spaceId, async (_id, previous) => {
 watch(page, load)
 // The sidebar link and back/forward change the address without remounting the page.
 watch(
-  () => route.query.accountId,
-  () => (filters.value.accountId = linkedAccountId()),
+  () => route.query,
+  () => Object.assign(filters.value, linked()),
 )
 let timer: ReturnType<typeof setTimeout> | undefined
 watch(
@@ -187,7 +215,7 @@ async function saved() {
   </v-alert>
 
   <v-row dense class="mb-2">
-    <v-col cols="12" md="4">
+    <v-col cols="12" md="3">
       <v-text-field
         v-model="filters.q"
         label="Search"
@@ -197,7 +225,7 @@ async function saved() {
         density="compact"
       />
     </v-col>
-    <v-col cols="12" md="3">
+    <v-col cols="12" md="2">
       <v-select
         v-model="filters.accountId"
         :items="accountChoices"
@@ -207,6 +235,17 @@ async function saved() {
         density="compact"
       />
     </v-col>
+    <v-col cols="12" md="3">
+      <v-autocomplete
+        v-model="filters.categoryId"
+        :items="categoryChoices"
+        label="Category"
+        clearable
+        hide-details
+        density="compact"
+        @update:model-value="filters.spending = false"
+      />
+    </v-col>
     <v-col cols="6" md="2"
       ><v-text-field v-model="filters.from" label="From" type="date" hide-details density="compact"
     /></v-col>
@@ -214,6 +253,16 @@ async function saved() {
       ><v-text-field v-model="filters.to" label="To" type="date" hide-details density="compact"
     /></v-col>
   </v-row>
+  <v-chip
+    v-if="filters.categoryId && filters.spending"
+    class="mb-2"
+    size="small"
+    closable
+    close-label="Show everything in this category"
+    @click:close="filters.spending = false"
+  >
+    Only what Spending counts
+  </v-chip>
 
   <DataTable
     v-model:page="page"

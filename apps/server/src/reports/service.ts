@@ -115,16 +115,19 @@ export function netWorth(
 ): NetWorthReport {
   const currency = repos.spaces.findById(spaceId)!.currency
   const wanted = accountsOf(repos, spaceId).filter((a) => a.includeInNetWorth && !a.hidden)
-  const counted = wanted.filter((a) => a.currency === currency)
+  const inCurrency = wanted.filter((a) => a.currency === currency)
   // Newest first, as the repository returns them.
   const history = new Map(
-    counted.map((a) => [a.id, repos.balances.listForAccount(a.id, { limit: ALL_SNAPSHOTS })]),
+    inCurrency.map((a) => [a.id, repos.balances.listForAccount(a.id, { limit: ALL_SNAPSHOTS })]),
   )
+  // An archived account that never had a balance has nothing to show for any month.
+  const counted = inCurrency.filter((a) => !a.archivedAt || history.get(a.id)!.length > 0)
   const balanceOn = (a: AccountRecord, date: string) =>
     history.get(a.id)!.find((s) => s.date <= date)
-  // An archived account counts up to the day it was archived, so the past doesn't change.
+  // An archived account counts up to the day it was archived, so the past doesn't change. It never
+  // counts today: the archive time is in UTC, which can already be tomorrow where the person is.
   const openOn = (a: AccountRecord, date: string) =>
-    !a.archivedAt || a.archivedAt.slice(0, 10) > date
+    !a.archivedAt || (date < today && a.archivedAt.slice(0, 10) > date)
 
   const thisMonth = today.slice(0, 7)
   const points: NetWorthPoint[] = []
@@ -164,6 +167,6 @@ export function netWorth(
           balanceDate: s?.date ?? null,
         }
       }),
-    otherCurrencyAccounts: wanted.length - counted.length,
+    otherCurrencyAccounts: wanted.length - inCurrency.length,
   }
 }

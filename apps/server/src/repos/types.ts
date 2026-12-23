@@ -375,7 +375,13 @@ export interface TransactionWithSplits {
 }
 export interface TransactionFilters {
   accountId?: string
+  /** NO_CATEGORY matches this Space's splits that have no category. */
   categoryId?: string
+  /**
+   * As the spending report counts: no linked transfers, only the Space's currency, and with
+   * NO_CATEGORY only money out.
+   */
+  spending?: '1'
   /** Inclusive calendar days, YYYY-MM-DD. */
   from?: string
   to?: string

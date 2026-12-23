@@ -142,9 +142,14 @@ export const updateTransactionSchema = z
   .refine((v) => Object.keys(v).length > 0, 'nothing to update')
 export type UpdateTransactionInput = z.infer<typeof updateTransactionSchema>
 
+/** `categoryId` value that asks for money with no category yet. */
+export const NO_CATEGORY = 'none'
+
 export const transactionQuerySchema = z.object({
   accountId: z.string().min(1).optional(),
   categoryId: z.string().min(1).optional(),
+  /** Only what a spending report counts, so its figures can be checked. */
+  spending: z.enum(['1']).optional(),
   from: isoDateSchema.optional(),
   to: isoDateSchema.optional(),
   q: z.string().trim().min(1).max(100).optional(),

@@ -69,6 +69,24 @@ describe('the Transactions page', () => {
   })
 
   /**
+   * Function: the category and dates named in the address, as linked from a report
+   * Inputs:   open /transactions with categoryId=none, from, to and spending=1, then /transactions
+   * Expected: the list is asked for with all four, says it shows only what Spending counts, and
+   *           asks for everything once the address is plain again
+   */
+  it('takes a report’s category and dates from the address', async () => {
+    useSpacesStore().spaces = [{ ...home }]
+    const { w, router } = await open(
+      '/transactions?categoryId=none&from=2030-01-01&to=2030-01-31&spending=1',
+    )
+    expect(requests()[0]).toContain('categoryId=none&spending=1&from=2030-01-01&to=2030-01-31')
+    expect(w.text()).toContain('Only what Spending counts')
+    await router.push('/transactions')
+    await vi.waitFor(() => expect(requests()).toHaveLength(2))
+    expect(requests()[1]).not.toMatch(/categoryId|spending|from=|to=/)
+  })
+
+  /**
    * Function: leaving the account filter through the address
    * Inputs:   open /transactions?accountId=a1, then go to /transactions (the sidebar link)
    * Expected: all transactions are requested again
