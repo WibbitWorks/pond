@@ -70,6 +70,8 @@ describe('<ImportDialog />', () => {
     expect(button('Import 2 rows')).toBeTruthy()
     form().dispatchEvent(new Event('submit'))
     await flushPromises()
+    // The delayed re-read of the columns must not fire in the middle of the import.
+    await new Promise((r) => setTimeout(r, 400))
     expect(document.body.textContent).toContain('Importing 2 transactions')
     const sent = apiMock.mock.calls.at(-1)![1] as { body: Record<string, unknown> }
     expect(sent.body).toMatchObject({ skipRows: [], includeDuplicateRows: [] })

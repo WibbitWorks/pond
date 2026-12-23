@@ -126,6 +126,8 @@ watch(
 )
 
 async function toReview() {
+  // This reads the columns now, so a delayed re-read isn't needed.
+  clearTimeout(timer)
   if (!(await loadPreview(true))) return
   skip.value = new Set()
   includeDup.value = new Set()
@@ -170,7 +172,9 @@ const saving = ref(0)
 async function importNow() {
   skip.value = new Set()
   includeDup.value = new Set()
-  // A column may have been changed a moment ago.
+  // A column may have been changed a moment ago. Read it now, and drop the delayed re-read: it
+  // would finish during the import and make the dialog look idle.
+  clearTimeout(timer)
   if (await loadPreview(true)) await commit()
 }
 
