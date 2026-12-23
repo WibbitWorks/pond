@@ -1,6 +1,7 @@
 import type {
   AccountView,
   CreateAccountInput,
+  MovedPart,
   SplitInputBody,
   TransactionQuery,
   TransferSearchResult,
@@ -465,11 +466,11 @@ export function removeTransaction(d: Deps, spaceId: string, txnId: string): void
   announceRecategorized(d, changed)
 }
 
-export function getTransaction(d: Deps, spaceId: string, txnId: string) {
+export function getTransaction(d: Deps, spaceId: string, txnId: string, actor?: Actor) {
   const { found, own } = visibleTxn(d, spaceId, txnId)
   const link = own ? d.repos.transfers.findByTransaction(txnId) : undefined
   return {
-    transaction: viewOf(found, spaceId),
+    transaction: withMovedTo(d, actor, spaceId, viewOf(found, spaceId)),
     transfer: link
       ? {
           id: link.id,
@@ -480,12 +481,49 @@ export function getTransaction(d: Deps, spaceId: string, txnId: string) {
   }
 }
 
-export function listTransactions(d: Deps, spaceId: string, q: TransactionQuery) {
+/**
+ * Says where a transaction's other parts went, on the account's own Space only. Names are for
+ * people in that Space and admins (who are owners everywhere); others learn only that it moved.
+ */
+function withMovedTo(
+  d: Deps,
+  actor: Actor | undefined,
+  spaceId: string,
+  view: TransactionView,
+): TransactionView {
+  // Without a person (a LilyPad asking), there is nobody to name a Space to.
+  if (!actor || view.kind !== 'full') return view
+  const elsewhere = view.splits.filter((s) => s.spaceId !== spaceId)
+  if (elsewhere.length === 0) return view
+  const movedTo = elsewhere.map((s): MovedPart => {
+    const sp = d.repos.spaces.findById(s.spaceId)
+    const allowed = actor.isAdmin || !!d.repos.spaces.getRole(s.spaceId, actor.id)
+    if (!sp || !allowed) {
+      return {
+        spaceId: null,
+        spaceName: null,
+        categoryName: null,
+        amountCents: s.amountCents,
+        canOpen: false,
+      }
+    }
+    return {
+      spaceId: sp.id,
+      spaceName: sp.name,
+      categoryName: s.categoryId ? (d.repos.categories.findById(s.categoryId)?.name ?? null) : null,
+      amountCents: s.amountCents,
+      canOpen: !sp.archivedAt,
+    }
+  })
+  return { ...view, movedTo }
+}
+
+export function listTransactions(d: Deps, spaceId: string, q: TransactionQuery, actor?: Actor) {
   const { limit, offset, ...filters } = q
   const { rows, total } = d.repos.transactions.listForSpace(spaceId, filters, { limit, offset })
   const transactions = rows.flatMap((r) => {
     const v = viewTransaction(r.txn, r.splits, r.account, spaceId)
-    return v ? [v] : []
+    return v ? [withMovedTo(d, actor, spaceId, v)] : []
   })
   return { transactions, total, limit, offset }
 }

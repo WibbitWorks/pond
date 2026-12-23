@@ -117,6 +117,8 @@ Say a member of Space B has no access to the account's Space A:
 
 They can never open the account, its other transactions or its balance.
 
+Looking the other way, the account's own Space shows where each part went ("Moved to Business · Software"), in the Transactions list and on the transaction. The Space and category names are only for people in that Space (and admins); anyone else sees "another Space".
+
 ## Porting from business_manager
 
 | business_manager | Pond |

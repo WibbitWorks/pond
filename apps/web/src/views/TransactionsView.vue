@@ -4,6 +4,7 @@ import { NO_CATEGORY, sumCents } from '@pond/shared'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { DataTable, MoneyAmount } from '../components/common'
+import { destination, movedParts } from '../components/ledger/movedTo'
 import FindTransfersDialog from '../components/ledger/FindTransfersDialog.vue'
 import ImportDialog from '../components/imports/ImportDialog.vue'
 import TransactionDialog from '../components/ledger/TransactionDialog.vue'
@@ -74,6 +75,9 @@ const currencyOf = (t: TransactionView) =>
 
 function categoryText(t: TransactionView): string {
   if (t.splits.length === 0) return ''
+  const moved = movedParts(t)
+  // All of it went to one place: that is the answer, in place of a category.
+  if (moved.length === 1 && t.splits.length === 1) return `Moved to ${destination(moved[0]!)}`
   if (t.splits.length > 1) return `Split (${t.splits.length})`
   const id = t.splits[0]!.categoryId
   return id ? (categoryName.value.get(id) ?? 'Other Space') : 'Uncategorized'
@@ -290,7 +294,14 @@ async function saved() {
         }}</span>
       </template>
     </template>
-    <template #item.category="{ item }">{{ categoryText(item) }}</template>
+    <template #item.category="{ item }">
+      <div>{{ categoryText(item) }}</div>
+      <template v-if="item.splits.length > 1">
+        <div v-for="(p, i) in movedParts(item)" :key="i" class="text-caption text-medium-emphasis">
+          Part moved to {{ destination(p) }}
+        </div>
+      </template>
+    </template>
     <template #item.amount="{ item }">
       <MoneyAmount :cents="amountHere(item)" :currency="currencyOf(item)" />
       <div

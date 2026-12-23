@@ -134,7 +134,7 @@ export function registerLedgerRoutes(
     run((req, res) => {
       const q = transactionQuerySchema.safeParse(req.query)
       if (!q.success) return sendError(res, 400, 'invalid_input')
-      res.json(ledger.listTransactions(deps, space(req), q.data))
+      res.json(ledger.listTransactions(deps, space(req), q.data, actor(req)))
     }),
   )
 
@@ -153,7 +153,7 @@ export function registerLedgerRoutes(
     '/transactions/:transactionId',
     'viewer',
     run((req, res) => {
-      res.json(ledger.getTransaction(deps, space(req), param(req, 'transactionId')))
+      res.json(ledger.getTransaction(deps, space(req), param(req, 'transactionId'), actor(req)))
     }),
   )
 

@@ -14,6 +14,17 @@ export interface SplitView {
   reimbursedAt: string | null
 }
 
+/** One split of a transaction that sits in another Space than its account. */
+export interface MovedPart {
+  /** Null, like the names, for someone who isn't in that Space. */
+  spaceId: string | null
+  spaceName: string | null
+  categoryName: string | null
+  amountCents: number
+  /** False when the Space can't be opened: not theirs to see, or archived. */
+  canOpen: boolean
+}
+
 /** What the Space that owns the account sees. */
 export interface FullTransactionView {
   kind: 'full'
@@ -30,6 +41,8 @@ export interface FullTransactionView {
   needsReview: boolean
   source: 'simplefin' | 'manual' | 'csv'
   splits: SplitView[]
+  /** Parts that went to other Spaces. Absent when none did. */
+  movedTo?: MovedPart[]
 }
 
 /** What another Space sees of a transaction that has a split there (data-model.md). */

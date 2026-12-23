@@ -7,7 +7,8 @@ import type {
   TransactionView,
 } from '@pond/shared'
 import { sumCents } from '@pond/shared'
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { api } from '../../api'
 import { CategorySelect, FormDialog, MoneyAmount, categoryFits, MoneyInput } from '../common'
 import { useAction } from '../../composables/useAction'
@@ -17,6 +18,7 @@ import PadSlot from '../pads/PadSlot.vue'
 import { usePadsStore } from '../../stores/pads'
 import LinkTransferDialog from './LinkTransferDialog.vue'
 import RuleDialog from '../rules/RuleDialog.vue'
+import { destination, movedParts } from './movedTo'
 import { ruleDraft, type RuleDraft } from '../rules/ruleDraft'
 import { applyRuleToForm, type FormSplit } from '../rules/applyRule'
 
@@ -35,6 +37,7 @@ const emit = defineEmits<{ saved: [] }>()
 
 const space = useSpaceApi()
 const spacesStore = useSpacesStore()
+const router = useRouter()
 const pads = usePadsStore()
 const { busy, error, run } = useAction()
 
@@ -251,6 +254,16 @@ async function remove() {
   }
 }
 
+/** Switches to the other Space and lists that day, where the moved part is. */
+async function viewIn(spaceId: string) {
+  const { date } = props.transaction!
+  open.value = false
+  spacesStore.select(spaceId)
+  // The list clears its filters on a Space change, so name the day after that has happened.
+  await nextTick()
+  await router.push({ path: '/transactions', query: { from: date, to: date } })
+}
+
 /** Starts from what is on screen, saved or not. */
 function makeRule() {
   const f = form.value
@@ -347,6 +360,16 @@ const money = (cents: number) => ({ cents })
     </div>
     <v-text-field v-model="form.description" label="Description" />
     <v-text-field v-model="form.payee" label="Payee (optional)" />
+    <div v-for="(p, i) in movedParts(transaction)" :key="i" class="d-flex align-center ga-2 mb-3">
+      <v-icon icon="mdi-arrow-right-circle-outline" size="small" />
+      <span class="text-body-2">
+        <MoneyAmount :cents="Math.abs(p.amountCents)" :currency="space.currency.value" plain />
+        moved to {{ destination(p) }}
+      </span>
+      <v-btn v-if="p.canOpen" variant="text" size="small" @click="viewIn(p.spaceId!)"
+        >View there</v-btn
+      >
+    </div>
 
     <template v-if="!form.splitMode">
       <CategorySelect

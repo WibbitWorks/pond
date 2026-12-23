@@ -1,3 +1,4 @@
+import type { Actor } from './service.js'
 import { describe, expect, it } from 'vitest'
 import {
   LedgerError,
@@ -496,6 +497,45 @@ describe('listTransactions / getTransaction (cross-Space privacy applied)', () =
       otherSpacesCents: -4000,
     })
     expect(JSON.stringify(shared)).not.toContain('private note')
+  })
+
+  /**
+   * Function: listTransactions / getTransaction(..., actor) "movedTo"
+   * Inputs:   the lunch (BIZ part -2000) read from HOME by dee (in both Spaces), ann (not in BIZ),
+   *           the admin, with no person, and after BIZ is archived
+   * Expected: dee and the admin see "Biz" and can open it; ann learns only the amount; nothing
+   *           without a person; an archived Space is named but can't be opened
+   */
+  it('says where a part was moved to, naming the Space only to its people', () => {
+    const w = makeLedgerWorld()
+    const id = lunch(w, false)
+    const moved = (who?: Actor) => {
+      const v = getTransaction(w.deps, IDS.HOME, id, who).transaction
+      return v.kind === 'full' ? v.movedTo : undefined
+    }
+    const named = {
+      spaceId: IDS.BIZ,
+      spaceName: 'Biz',
+      categoryName: null,
+      amountCents: -2000,
+      canOpen: true,
+    }
+    expect(moved(w.actors.dee)).toEqual([named])
+    expect(moved(w.actors.admin)).toEqual([named])
+    const hidden = {
+      spaceId: null,
+      spaceName: null,
+      categoryName: null,
+      amountCents: -2000,
+      canOpen: false,
+    }
+    expect(moved(w.actors.ann)).toEqual([hidden])
+    expect(listTransactions(w.deps, IDS.HOME, q, w.actors.ann).transactions[0]).toMatchObject({
+      movedTo: [hidden],
+    })
+    expect(moved()).toBeUndefined()
+    w.repos.spaces.update(IDS.BIZ, { archivedAt: '2030-01-20T00:00:00.000Z' })
+    expect(moved(w.actors.dee)).toEqual([{ ...named, canOpen: false }])
   })
 
   /**
