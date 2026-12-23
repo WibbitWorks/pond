@@ -4,7 +4,7 @@ Self-hosted personal and business finance for your household, by WibbitWorks.
 
 Pond pulls read-only data from your banks through your own SimpleFIN Bridge account and keeps everything on hardware you own, such as a Raspberry Pi. Personal and business finances live side by side in **Spaces**, and features are added through plugins called **LilyPads**.
 
-**Status: version 1.0.0.** The core (accounts, transactions, Spaces, bank sync, CSV import, rules, reports, backups) and the Personal Finance and Business Manager apps are built, and Pond installs on a Raspberry Pi from a published release or from source. Releases are built and signed by a GitHub workflow, with an update notice for administrators. See [`docs/scope-v1.md`](docs/scope-v1.md) for what's in it and [`docs/ship-design.md`](docs/ship-design.md) for how it was tested before release.
+**Status: version 1.1.0.** The core (accounts, transactions, Spaces, bank sync, CSV import, rules, reports, backups) and the Personal Finance and Business Manager apps are built, and Pond installs on a Raspberry Pi from a published release or from source. Releases are built and signed by a GitHub workflow, with an update notice for administrators. See [`docs/scope-v1.md`](docs/scope-v1.md) for what's in it and [`docs/ship-design.md`](docs/ship-design.md) for how it was tested before release.
 
 ## Install
 

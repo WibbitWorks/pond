@@ -15,7 +15,7 @@ import { usersRouter } from './routes/users.js'
 import { webRouter } from './web.js'
 
 /** Kept equal to every package.json by version.test.ts, and to the release tag by the release workflow. */
-export const VERSION = '1.0.0'
+export const VERSION = '1.1.0'
 
 export type { AppContext }
 
