@@ -306,26 +306,38 @@ export function runRulesOnExisting(d: Deps, spaceId: string): RuleRunSummary {
   return applyToAll(d, ids)
 }
 
-/** The existing untouched, uncategorized transactions one rule matches. */
-function existingMatches(d: Deps, spaceId: string, ruleId: string): string[] {
+/**
+ * The existing untouched, uncategorized transactions one rule matches. `exceptId` is the one the
+ * rule was made from, when its form is still open and will be saved from there.
+ */
+function existingMatches(d: Deps, spaceId: string, ruleId: string, exceptId?: string): string[] {
   const rule = d.repos.rules.findById(ruleId)
   if (!rule || rule.spaceId !== spaceId) throw notFound()
   if (!rule.enabled) return []
   const ids: string[] = []
   for (const t of eligibleTransactions(d, spaceId, RUN_LIMIT))
-    if (ruleMatches(rule, ruleInput(t))) ids.push(t.txn.id)
+    if (t.txn.id !== exceptId && ruleMatches(rule, ruleInput(t))) ids.push(t.txn.id)
   return ids
 }
 
-export const countExistingForRule = (d: Deps, spaceId: string, ruleId: string): number =>
-  existingMatches(d, spaceId, ruleId).length
+export const countExistingForRule = (
+  d: Deps,
+  spaceId: string,
+  ruleId: string,
+  exceptId?: string,
+): number => existingMatches(d, spaceId, ruleId, exceptId).length
 
 /**
  * Offered after saving a rule. Only the transactions that rule matches are touched, but all the
  * Space's rules apply to them, so priorities work as they do for new ones.
  */
-export function runRuleOnExisting(d: Deps, spaceId: string, ruleId: string): RuleRunSummary {
-  return applyToAll(d, existingMatches(d, spaceId, ruleId))
+export function runRuleOnExisting(
+  d: Deps,
+  spaceId: string,
+  ruleId: string,
+  exceptId?: string,
+): RuleRunSummary {
+  return applyToAll(d, existingMatches(d, spaceId, ruleId, exceptId))
 }
 
 const PREVIEW_LOOKBACK = 2000

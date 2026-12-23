@@ -454,6 +454,13 @@ describe('runRulesOnExisting(deps, spaceId) and previewRule(deps, spaceId, condi
     newTxn(w, 'CORNER MARKET')
     const gas = newTxn(w, 'GAS STATION')
     expect(countExistingForRule(w.deps, IDS.HOME, market.id)).toBe(1)
+    // The transaction whose form is open can be left out.
+    const [open] = w.repos.transactions.listForSpace(
+      IDS.HOME,
+      { q: 'corner' },
+      { limit: 1, offset: 0 },
+    ).rows
+    expect(countExistingForRule(w.deps, IDS.HOME, market.id, open!.txn.id)).toBe(0)
     expect(code(() => countExistingForRule(w.deps, IDS.BIZ, market.id))).toBe('not_found')
     expect(runRuleOnExisting(w.deps, IDS.HOME, market.id)).toEqual({ examined: 1, changed: 1 })
     expect(w.repos.transactions.findById(gas)!.splits[0]!.categoryId).toBeNull()

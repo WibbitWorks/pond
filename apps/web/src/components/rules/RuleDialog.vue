@@ -24,11 +24,14 @@ const props = defineProps<{
   rule: RuleView | null
   /** What a new rule starts with, when it is made from a transaction. */
   draft?: RuleDraft
+  /** The transaction the rule is made from: its own form saves it, so it isn't offered. */
+  exceptId?: string
   accounts: AccountView[]
   categories: CategoryView[]
 }>()
 const open = defineModel<boolean>({ required: true })
-const emit = defineEmits<{ saved: [] }>()
+/** Carries the rule when it has just been saved; nothing after it was applied to existing rows. */
+const emit = defineEmits<{ saved: [rule?: RuleView] }>()
 
 const space = useSpaceApi()
 const spacesStore = useSpacesStore()
@@ -227,21 +230,24 @@ async function save() {
   )
   if (!saved) return
   open.value = false
-  emit('saved')
+  emit('saved', saved.rule)
   await offerExisting(saved.rule.id)
 }
 
 // The second step: apply the saved rule to transactions that were already there.
+const except = () => (props.exceptId ? `?except=${encodeURIComponent(props.exceptId)}` : '')
 const offer = ref<{ ruleId: string; count: number; changed: number | null } | null>(null)
 
 async function offerExisting(ruleId: string) {
-  const r = await run(() => space.get<{ count: number }>(`/rules/${ruleId}/existing`))
+  const r = await run(() => space.get<{ count: number }>(`/rules/${ruleId}/existing${except()}`))
   if (r?.count) offer.value = { ruleId, count: r.count, changed: null }
 }
 
 async function applyExisting() {
   const o = offer.value!
-  const r = await run(() => space.post<{ summary: RuleRunSummary }>(`/rules/${o.ruleId}/run`, {}))
+  const r = await run(() =>
+    space.post<{ summary: RuleRunSummary }>(`/rules/${o.ruleId}/run${except()}`, {}),
+  )
   if (!r) return
   offer.value = { ...o, changed: r.summary.changed }
   emit('saved')
