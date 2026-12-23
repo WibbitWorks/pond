@@ -118,6 +118,8 @@ export interface ConnectionAccountView {
   primarySpaceId: string | null
   syncEnabled: boolean
   hidden: boolean
+  /** Accounts made by hand that this one could be. Only for one that isn't tracked yet. */
+  matches?: { id: string; name: string; spaceId: string }[]
 }
 
 /** A SimpleFIN connection. It never includes the Access URL, encrypted or not. */

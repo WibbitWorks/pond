@@ -20,10 +20,45 @@ const spaceItems = computed(() => [
   ...spaces.spaces.map((s) => ({ title: s.name, value: s.id })),
 ])
 /** An account in a Space that isn't listed (it's archived) says so instead of showing an id. */
-const itemsFor = (a: ConnectionAccountView) =>
-  a.primarySpaceId && !spaces.spaces.some((s) => s.id === a.primarySpaceId)
-    ? [...spaceItems.value, { title: 'In an archived Space', value: a.primarySpaceId }]
-    : spaceItems.value
+const spaceName = (id: string) => spaces.spaces.find((s) => s.id === id)?.name ?? 'another Space'
+/** Marks a choice that is an account rather than a Space. */
+const MATCH = 'match:'
+const itemsFor = (a: ConnectionAccountView) => [
+  ...spaceItems.value,
+  ...(a.primarySpaceId && !spaces.spaces.some((s) => s.id === a.primarySpaceId)
+    ? [{ title: 'In an archived Space', value: a.primarySpaceId }]
+    : []),
+  ...(a.matches ?? []).map((m) => ({
+    title: `It's my "${m.name}" (${spaceName(m.spaceId)})`,
+    value: MATCH + m.id,
+  })),
+]
+
+/** The match waiting for a yes, since it can't be undone. */
+const matching = ref<{
+  account: ConnectionAccountView
+  existing: NonNullable<ConnectionAccountView['matches']>[number]
+} | null>(null)
+
+function choose(a: ConnectionAccountView, value: string | null) {
+  if (!value?.startsWith(MATCH)) return assign(a, value)
+  const existing = a.matches!.find((m) => MATCH + m.id === value)!
+  matching.value = { account: a, existing }
+}
+
+async function match() {
+  const { account, existing } = matching.value!
+  notice.value = ''
+  const done = await run(() =>
+    api(`/api/connections/${props.connection.id}/accounts/${account.id}/match`, {
+      method: 'POST',
+      body: { existingAccountId: existing.id },
+    }),
+  )
+  matching.value = null
+  emit('changed')
+  if (done) notice.value = 'Matched. Use "Sync now" to bring in its transactions.'
+}
 /** Linked, but SimpleFIN's list of accounts never came back (or came back empty). */
 const noAccounts = computed(
   () => props.connection.status !== 'revoked' && props.connection.accounts.length === 0,
@@ -202,7 +237,7 @@ async function disconnect() {
                 density="compact"
                 hide-details
                 :disabled="busy || !live"
-                @update:model-value="(v: string | null) => assign(a, v)"
+                @update:model-value="(v: string | null) => choose(a, v)"
               />
             </td>
           </tr>
@@ -263,5 +298,25 @@ async function disconnect() {
         </span>
       </v-card-actions>
     </template>
+    <v-dialog
+      :model-value="matching !== null"
+      max-width="440"
+      @update:model-value="matching = null"
+    >
+      <v-card v-if="matching">
+        <v-card-title class="pt-4">Same account?</v-card-title>
+        <v-card-text>
+          "{{ matching.account.name }}" from your bank will feed your account "{{
+            matching.existing.name
+          }}" in {{ spaceName(matching.existing.spaceId) }}. Your account keeps its history, and
+          transactions you already entered or imported aren't added twice. This can't be undone.
+        </v-card-text>
+        <v-card-actions>
+          <v-spacer />
+          <v-btn variant="text" :disabled="busy" @click="matching = null">Cancel</v-btn>
+          <v-btn color="primary" variant="flat" :loading="busy" @click="match">Match them</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
   </v-card>
 </template>

@@ -240,6 +240,9 @@ export type AccountPatch = Partial<
     | 'archivedAt'
     | 'primarySpaceId'
     | 'syncEnabled'
+    | 'connectionId'
+    | 'externalId'
+    | 'isManual'
   >
 >
 export interface AccountRepo {
@@ -251,6 +254,8 @@ export interface AccountRepo {
   findByExternal(connectionId: string, externalId: string): AccountRecord | undefined
   /** Every account a connection brought in, assigned or not. Ordered by name. */
   listForConnection(connectionId: string): AccountRecord[]
+  /** Removes an account that has no transactions or imports, with its balance history. */
+  delete(id: string): void
 }
 
 export interface BalanceSnapshotRecord {
@@ -352,6 +357,8 @@ export type TransactionPatch = Partial<
     | 'postedAt'
     | 'transactedAt'
     | 'supersededBy'
+    | 'externalId'
+    | 'source'
   >
 >
 

@@ -87,13 +87,28 @@ const accountView = (a: AccountRecord): ConnectionAccountView => ({
 
 /** Never includes the Access URL, encrypted or not. */
 export function connectionView(d: Deps, c: ConnectionRecord): ConnectionView {
+  const mine = c.status === 'revoked' ? [] : handMade(d)
   return {
     id: c.id,
     label: c.label,
     status: c.status,
     lastSyncedAt: c.lastSyncedAt,
     lastError: c.lastError,
-    accounts: d.repos.accounts.listForConnection(c.id).map(accountView),
+    accounts: d.repos.accounts.listForConnection(c.id).map((a) => {
+      const matches =
+        a.primarySpaceId === null && d.repos.transactions.countForAccount(a.id) === 0
+          ? mine.filter((m) => m.currency === a.currency)
+          : []
+      if (matches.length === 0) return accountView(a)
+      return {
+        ...accountView(a),
+        matches: matches.map((m) => ({
+          id: m.id,
+          name: m.nickname ?? m.name,
+          spaceId: m.primarySpaceId!,
+        })),
+      }
+    }),
   }
 }
 
@@ -205,6 +220,61 @@ export async function connectSimpleFin(
   }
   return { connection: connectionView(d, d.repos.connections.findById(id)!), discovery }
 }
+
+/**
+ * Says a bank account is one the person already made by hand. Their account stays, with its Space
+ * and history, and the bank feeds it from now on; the unused account found for the bank is removed.
+ */
+export function matchAccount(
+  d: Deps,
+  actor: Actor,
+  connectionId: string,
+  accountId: string,
+  existingAccountId: string,
+): ConnectionAccountView {
+  const conn = requireConnection(d, connectionId)
+  if (conn.status === 'revoked') throw new LedgerError(409, 'revoked')
+  const found = d.repos.accounts.findById(accountId)
+  if (!found || found.connectionId !== connectionId) throw new LedgerError(404, 'not_found')
+  if (found.primarySpaceId !== null || d.repos.transactions.countForAccount(found.id) > 0) {
+    throw new LedgerError(409, 'has_transactions')
+  }
+  const mine = d.repos.accounts.findById(existingAccountId)
+  if (!mine || !canMatch(d, mine) || mine.currency !== found.currency) {
+    throw new LedgerError(400, 'cannot_match')
+  }
+  d.repos.transaction(() => {
+    // First, so its bank id is free to move across.
+    d.repos.accounts.delete(found.id)
+    d.repos.accounts.update(mine.id, {
+      connectionId,
+      externalId: found.externalId,
+      institutionName: mine.institutionName ?? found.institutionName,
+      isManual: false,
+      syncEnabled: true,
+    })
+    // Look back as far as the bank allows, so this account gets its history too.
+    d.repos.connections.update(connectionId, { lastSyncedAt: null })
+  })
+  audit(d, actor, 'connection.account_matched', connectionId, {
+    accountId: mine.id,
+    spaceId: mine.primarySpaceId,
+  })
+  return accountView(d.repos.accounts.findById(mine.id)!)
+}
+
+/** An account made by hand, still in use, in a Space that is too. */
+const canMatch = (d: Deps, a: AccountRecord) =>
+  a.connectionId === null &&
+  a.archivedAt === null &&
+  a.primarySpaceId !== null &&
+  !isArchivedSpace(d.repos, a.primarySpaceId)
+
+const handMade = (d: Deps) =>
+  d.repos.spaces
+    .listAll()
+    .flatMap((s) => d.repos.accounts.listForSpace(s.id))
+    .filter((a) => canMatch(d, a))
 
 /** Gives a bank account a primary Space (or none), which turns its syncing on (or off). */
 export function assignAccount(
@@ -368,6 +438,22 @@ function applyAccount(
       if (applied.changed) s.ruled++
       if (applied.otherChangedId) changed.push(applied.otherChangedId)
     }
+  }
+  for (const { existing: e, incoming: inc } of plan.adoptions) {
+    // The bank's details take over. What the person wrote is kept, as the payee if that's free.
+    d.repos.transactions.update(e.txn.id, {
+      externalId: inc.externalId,
+      source: 'simplefin',
+      date: inc.date,
+      postedAt: inc.postedAt,
+      transactedAt: inc.transactedAt,
+      descriptionRaw: inc.description,
+      pending: inc.pending,
+      payee: e.txn.payee ?? (e.txn.source === 'manual' ? e.txn.descriptionRaw : null),
+      userEdited: true,
+    })
+    s.updated++
+    changed.push(e.txn.id)
   }
   for (const u of plan.updates) {
     const only = u.existing.splits[0]

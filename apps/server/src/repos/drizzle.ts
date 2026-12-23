@@ -641,6 +641,11 @@ export function createDrizzleRepos(
           .orderBy(asc(accounts.name), asc(accounts.id))
           .all()
           .map(toAccount),
+      delete: (id) =>
+        handle.sqlite.transaction(() => {
+          db.delete(balanceSnapshots).where(eq(balanceSnapshots.accountId, id)).run()
+          db.delete(accounts).where(eq(accounts.id, id)).run()
+        })(),
     },
 
     balances: {

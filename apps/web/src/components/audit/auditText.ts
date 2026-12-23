@@ -36,6 +36,7 @@ export const ACTIONS: Record<string, string> = {
   'space.member_removed': 'Removed someone from a Space',
   'connection.created': 'Connected a bank',
   'connection.account_assigned': 'Put a bank account in a Space',
+  'connection.account_matched': 'Matched a bank account to one made by hand',
   'connection.revoked': 'Disconnected a bank',
   'connection.removed': 'Removed a disconnected bank from the list',
   'import.committed': 'Imported transactions from a file',

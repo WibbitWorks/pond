@@ -18,7 +18,7 @@ const emit = defineEmits<{ submit: [] }>()
 <template>
   <v-dialog v-model="open" :max-width="maxWidth" scrollable>
     <v-card>
-      <v-form @submit.prevent="emit('submit')">
+      <v-form class="form" @submit.prevent="emit('submit')">
         <v-card-title class="pt-4">{{ title }}</v-card-title>
         <v-card-text>
           <v-alert v-if="error" type="error" variant="tonal" density="compact" class="mb-4">{{
@@ -38,3 +38,18 @@ const emit = defineEmits<{ submit: [] }>()
     </v-card>
   </v-dialog>
 </template>
+
+<style scoped>
+/* The form sits between the card and its parts, so it has to pass the height on. Then only the
+   content scrolls, and the title and buttons stay in view. */
+.form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+/* Vuetify only scrolls content that sits directly in the card. */
+.form > :deep(.v-card-text) {
+  min-height: 0;
+  overflow-y: auto;
+}
+</style>

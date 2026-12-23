@@ -74,13 +74,6 @@ Online backups through rclone were removed because setting them up asked too muc
 ## Restore from a backup already in the backup folder
 Today restore only takes an uploaded file (`backup-restore.md`), even when the backup sits on the drive plugged into Pond. Someone has to copy it to their computer first, and a drive formatted as ext4 can't be read by most Macs or Windows computers. Wanted (noticed in the Pi trial): on the Restore card, also offer a list of the backups in the backup folder, newest first. It needs the same checks, passphrase and password re-check as an upload, and must accept only files Pond lists there, never a typed path. The first-run screen needs its own decision, since it works with no account and a list would show anyone on the network what backups exist.
 
-## A clearer CSV import screen
-Both noticed in the Pi trial, importing 5,000 rows:
-- **Show progress.** While saving, the Import button only spins. A bar with plain words ("Importing 5,000 transactions…") would show Pond is still working. A true percentage is more work: the server saves all rows in one step (`security-review.md`, C3), so it has nothing to report along the way.
-- **Keep the Import button in view.** It sits below the preview rows, so you have to scroll to the bottom to reach it. Pin the buttons to the bottom of the dialog and scroll only the rows.
-
-- **Import straight from the sample.** The sample already shows that the columns are read correctly and Pond has checked every row, so offer "Import N rows" there instead of "Review rows". Looking through the rows would need to stay possible, for skipping some or including duplicates.
-
 ## Get the certificate from Pond itself
 Noticed in the Pi trial: trusting the certificate on a phone means copying a file off the Pi with `scp` and sending it on, which a household member won't do. Offer the public certificate as a download from Pond's address, with the steps for that device. Care needed: the download happens before the device trusts Pond, so someone on the network could swap the file; show how to compare its fingerprint with the Pi's. Serve only the public certificate, never the folder that holds its private key.
 
@@ -100,8 +93,7 @@ Noticed by the owner: a rule should be able to apply to one chosen account or to
 Noticed by the owner: a rule's conditions should be able to say "and" or "or", such as payee contains A or B, or payee contains A and the amount is over a limit. Keep it simple by default: a rule with one condition, or conditions that all must match, works as it does today, and "or" is something a person adds only when they need it.
 
 ## Delete an account that has nothing in it
-Noticed by the owner: after setting up accounts by hand and then connecting SimpleFIN, Pond made new accounts instead of letting the person attach the bank's accounts to the ones they'd made. The only way to tidy up was to archive the empty ones, which still leave traces in lists. Two ideas, the first being more important:
-- **Attach a bank account to an existing one.** When a bank connection finds accounts, let the person match each to an account they already have (or make a new one), instead of always making new ones. This avoids the mess at the start.
+Noticed by the owner: after setting up accounts by hand and then connecting SimpleFIN, Pond made new accounts instead of letting the person attach the bank's accounts to the ones they'd made. The only way to tidy up was to archive the empty ones, which still leave traces in lists. Matching a new bank account to one made by hand is built (`data-model.md`). Still wanted:
 - **Delete an account that has no transactions or balances.** A soft delete, like archiving but out of every list, and allowed only when nothing would be lost (no transactions, splits or balance history), as Spaces already work in `data-model.md`. Keep it in the audit log. An account with history can still only be archived.
 
 ## Transfers inflating cash flow

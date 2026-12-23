@@ -109,6 +109,41 @@ describe('<ConnectionCard :connection />', () => {
   })
 
   /**
+   * Function: ConnectionCard (matching an account made by hand)
+   * Inputs:   an account that could be "Old checking" in Home; the admin picks that
+   * Expected: nothing is sent until "Match them" is pressed; then POST .../a1/match
+   */
+  it('asks before matching a bank account to one made by hand', async () => {
+    // Vuetify places dialogs with this, and the test page doesn't have it.
+    vi.stubGlobal('visualViewport', new EventTarget())
+    apiMock.mockResolvedValue({})
+    const base = connection()
+    const account = {
+      ...base.accounts[0]!,
+      matches: [{ id: 'm1', name: 'Old checking', spaceId: 'space-home' }],
+    }
+    const w = mountCard({ ...base, accounts: [account] })
+    const select = w.findComponent(VSelect)
+    expect(select.props('items')).toContainEqual({
+      title: 'It\'s my "Old checking" (Home)',
+      value: 'match:m1',
+    })
+    await select.vm.$emit('update:modelValue', 'match:m1')
+    await flushPromises()
+    expect(apiMock).not.toHaveBeenCalled()
+    const yes = [...document.querySelectorAll('button')].find((b) =>
+      b.textContent?.includes('Match them'),
+    )!
+    yes.click()
+    await flushPromises()
+    expect(apiMock).toHaveBeenCalledWith('/api/connections/c1/accounts/a1/match', {
+      method: 'POST',
+      body: { existingAccountId: 'm1' },
+    })
+    w.unmount()
+  })
+
+  /**
    * Function: ConnectionCard (disconnect needs confirmation)
    * Inputs:   the Disconnect button clicked once, then again
    * Expected: the first click only asks "Click again to disconnect" and sends nothing; the second

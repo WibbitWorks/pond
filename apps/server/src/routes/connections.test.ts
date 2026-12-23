@@ -30,6 +30,7 @@ describe('/api/connections authorization', () => {
       ['post', '/api/connections/x/sync'],
       ['post', '/api/connections/x/discover'],
       ['patch', '/api/connections/x/accounts/y'],
+      ['post', '/api/connections/x/accounts/y/match'],
       ['delete', '/api/connections/x'],
     ]
     for (const [m, p] of routes) {
