@@ -220,7 +220,19 @@ Pond uses HTTPS with a certificate from a small certificate authority that runs 
 
 If you'd rather not, you can accept your browser's warning for Pond's address instead. Then you lose the browser's protection against something on your network posing as Pond.
 
-### Get the certificate
+### From Pond itself
+
+Open Pond on the device, accept the browser's warning this once, and choose **Set up this device** on the sign-in page (or **Set up a phone or computer** in the account menu). The page has a button to get the certificate, the steps for that device, and a code to check.
+
+**Check the code.** A download made before the device trusts Pond could be swapped by someone on your network. Compare the code the new device shows for the certificate with the code on the same page opened on a computer that already trusts Pond, or with the Pi's own:
+
+```bash
+cd ~/pond/deploy && docker compose exec caddy cat /data/caddy/pki/authorities/local/root.crt | openssl x509 -noout -fingerprint -sha256
+```
+
+If they differ, don't trust it. If no computer trusts Pond yet, set up the first one by copying the file, below.
+
+### Copy the file from the Pi
 
 On the Pi:
 
@@ -266,7 +278,7 @@ This trusts it for your Windows account. **To undo it:** `certutil -user -delsto
 
 ### iPhone and iPad
 
-1. Send `pond-root.crt` to the device, for example with an email to yourself or AirDrop. (Apple's help mentions email and websites; AirDrop wasn't checked.)
+1. Get `pond-root.crt` onto the device: [from Pond itself](#from-pond-itself) in Safari, or send the copied file by email or AirDrop. (Apple's help mentions email and websites; AirDrop wasn't checked.)
 2. Open it, then in **Settings** tap **Profile Downloaded**, then **Install** ([Apple's instructions](https://support.apple.com/en-us/102400)). Apple deletes a downloaded profile that isn't installed within 8 minutes. With Stolen Device Protection on, you may need to do this at a familiar location.
 3. Go to **Settings → General → About → Certificate Trust Settings** and turn on full trust for it ([Apple's instructions](https://support.apple.com/en-us/102390)). **The certificate doesn't work for websites until you do this.**
 

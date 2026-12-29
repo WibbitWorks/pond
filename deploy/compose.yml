@@ -56,6 +56,10 @@ services:
       # compose.http-redirect.yml turns this on.
       POND_HTTP_REDIRECT: 'false'
     command: [sh, /etc/caddy/start.sh]
+    # Raise this whenever the Caddyfile changes: `docker compose up -d` then restarts Caddy,
+    # which it would not do for a changed file alone.
+    labels:
+      pond.caddyfile: '2'
     ports:
       - '${POND_HTTPS_PORT:-443}:443'
     volumes:

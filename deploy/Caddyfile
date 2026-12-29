@@ -23,10 +23,24 @@
 
 https://{$POND_ADDRESS} {
 	tls internal
-	# Compress only the web app's own files, never pages of household data.
-	@files path /assets/*
-	encode @files zstd gzip
-	reverse_proxy pond:3210
+
+	# The authority's PUBLIC certificate, so a phone can download it and trust Pond. The private
+	# key sits in the same folder: every request here is rewritten to the one public file, so
+	# nothing else in it can be asked for. Never widen this to the folder.
+	handle /pond-root.crt {
+		root * /data/caddy/pki/authorities/local
+		rewrite * /root.crt
+		header Content-Type application/x-x509-ca-cert
+		header Cache-Control no-store
+		file_server
+	}
+
+	handle {
+		# Compress only the web app's own files, never pages of household data.
+		@files path /assets/*
+		encode @files zstd gzip
+		reverse_proxy pond:3210
+	}
 }
 
 # Reached only if compose.http-redirect.yml publishes it.

@@ -70,6 +70,12 @@ const router = createRouter({
     },
     { path: '/settings', name: 'settings', component: () => import('../views/SettingsView.vue') },
     {
+      path: '/certificate',
+      name: 'certificate',
+      component: () => import('../views/CertificateView.vue'),
+      meta: { layout: 'auth', public: true },
+    },
+    {
       path: '/setup',
       name: 'setup',
       component: () => import('../views/SetupView.vue'),
@@ -99,6 +105,9 @@ const router = createRouter({
 router.beforeEach(async (to) => {
   const auth = useAuthStore()
   if (!auth.loaded) await auth.load()
+
+  // Trusting the certificate comes before signing in, or even creating the first account.
+  if (to.name === 'certificate') return true
 
   if (!auth.isAuthenticated) {
     if (auth.setupRequired) return to.name === 'setup' ? true : { name: 'setup' }

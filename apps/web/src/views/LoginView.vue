@@ -2,6 +2,7 @@
 import { ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiError, errorMessage } from '../api'
+import { useCertificate } from '../composables/useCertificate'
 import { useAuthStore } from '../stores/auth'
 
 const auth = useAuthStore()
@@ -14,6 +15,7 @@ const needsCode = ref(false)
 const error = ref('')
 const busy = ref(false)
 const showPassword = ref(false)
+const { fingerprint } = useCertificate()
 
 // The code belongs to the name and password it was asked for. Change either and sign-in starts
 // over, so nothing is left locked and the new ones are checked first.
@@ -94,4 +96,7 @@ async function submit() {
       {{ needsCode ? 'Verify' : 'Sign in' }}
     </v-btn>
   </v-form>
+  <p v-if="fingerprint" class="text-body-2 text-center mt-4">
+    <router-link to="/certificate">Browser warning? Set up this device</router-link>
+  </p>
 </template>
