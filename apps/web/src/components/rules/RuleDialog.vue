@@ -4,6 +4,7 @@ import type {
   CategoryView,
   RuleAction,
   RuleCondition,
+  RuleMatch,
   RuleRunSummary,
   RuleView,
   TransactionView,
@@ -17,8 +18,9 @@ import { useSpacesStore } from '../../stores/spaces'
 import type { RuleDraft } from './ruleDraft'
 
 /**
- * Create or edit a rule. Conditions are joined by AND; actions all run. "Test" shows how many of the
- * Space's recent transactions the conditions would match before anything is saved.
+ * Create or edit a rule. It is for all accounts unless some are picked. Its conditions must all
+ * hold, or any one of them; actions all run. "Test" shows how many of the Space's recent
+ * transactions it would match before anything is saved.
  */
 const props = defineProps<{
   rule: RuleView | null
@@ -38,13 +40,12 @@ const spacesStore = useSpacesStore()
 const { busy, error, run } = useAction()
 
 interface CondRow {
-  type: RuleCondition['type']
+  type: Exclude<RuleCondition['type'], 'account'>
   field: 'description' | 'payee' | 'any'
   op: 'contains' | 'starts_with' | 'equals' | 'matches'
   value: string
   min: number | null
   max: number | null
-  accountId: string | null
   direction: 'in' | 'out'
 }
 interface ActRow {
@@ -60,7 +61,6 @@ const blankCond = (): CondRow => ({
   value: '',
   min: null,
   max: null,
-  accountId: null,
   direction: 'out',
 })
 const blankAct = (): ActRow => ({
@@ -74,13 +74,15 @@ const name = ref('')
 const priority = ref(100)
 const enabled = ref(true)
 const conds = ref<CondRow[]>([blankCond()])
+const match = ref<RuleMatch>('all')
+/** Empty means every account. */
+const accountIds = ref<string[]>([])
 const acts = ref<ActRow[]>([blankAct()])
 const test = ref<{ examined: number; matched: number; samples: TransactionView[] } | null>(null)
 
 const condTypes = [
   { title: 'Text', value: 'text' },
   { title: 'Amount', value: 'amount' },
-  { title: 'Account', value: 'account' },
   { title: 'Money direction', value: 'direction' },
 ]
 const fields = [
@@ -135,20 +137,29 @@ watch(open, async (isOpen) => {
     priority.value = 100
     enabled.value = true
     conds.value = [blankCond()]
+    match.value = 'all'
+    accountIds.value = []
     acts.value = [blankAct()]
     return
   }
   name.value = start.name
   priority.value = r?.priority ?? 100
   enabled.value = r?.enabled ?? true
-  conds.value = start.conditions.map((c) => ({
-    ...blankCond(),
-    type: c.type,
-    ...(c.type === 'text' ? { field: c.field, op: c.op, value: c.value } : {}),
-    ...(c.type === 'amount' ? { min: c.minCents ?? null, max: c.maxCents ?? null } : {}),
-    ...(c.type === 'account' ? { accountId: c.accountId } : {}),
-    ...(c.type === 'direction' ? { direction: c.direction } : {}),
-  }))
+  match.value = r?.match ?? 'all'
+  accountIds.value = start.conditions.flatMap((c) => (c.type === 'account' ? [c.accountId] : []))
+  conds.value = start.conditions.flatMap((c) =>
+    c.type === 'account'
+      ? []
+      : [
+          {
+            ...blankCond(),
+            type: c.type,
+            ...(c.type === 'text' ? { field: c.field, op: c.op, value: c.value } : {}),
+            ...(c.type === 'amount' ? { min: c.minCents ?? null, max: c.maxCents ?? null } : {}),
+            ...(c.type === 'direction' ? { direction: c.direction } : {}),
+          },
+        ],
+  )
   acts.value = start.actions.map((a) => ({
     ...blankAct(),
     type: a.type,
@@ -175,8 +186,6 @@ function toCondition(c: CondRow): RuleCondition | null {
         ...(c.min !== null ? { minCents: c.min } : {}),
         ...(c.max !== null ? { maxCents: c.max } : {}),
       }
-    case 'account':
-      return c.accountId ? { type: 'account', accountId: c.accountId } : null
     case 'direction':
       return { type: 'direction', direction: c.direction }
   }
@@ -195,21 +204,30 @@ function toAction(a: ActRow): RuleAction | null {
 }
 const builtConds = computed(() => conds.value.map(toCondition))
 const builtActs = computed(() => acts.value.map(toAction))
+/** The accounts and the other conditions, as they are sent. */
+const allConds = computed(() => [
+  ...accountIds.value.map((accountId): RuleCondition => ({ type: 'account', accountId })),
+  ...builtConds.value,
+])
+/** With fewer than two conditions there is nothing to choose between. */
+const sentMatch = computed<RuleMatch>(() => (conds.value.length > 1 ? match.value : 'all'))
+const testable = computed(
+  () => allConds.value.length > 0 && allConds.value.every((c) => c !== null),
+)
 const valid = computed(
   () =>
     name.value.trim() !== '' &&
-    builtConds.value.length > 0 &&
-    builtConds.value.every((c) => c !== null) &&
+    testable.value &&
     builtActs.value.length > 0 &&
     builtActs.value.every((a) => a !== null),
 )
 
 async function runTest() {
-  if (!builtConds.value.every((c) => c !== null)) return
+  if (!testable.value) return
   const r = await run(() =>
     space.post<{ examined: number; matched: number; samples: TransactionView[] }>(
       '/rules/preview',
-      { conditions: builtConds.value },
+      { match: sentMatch.value, conditions: allConds.value },
     ),
   )
   if (r) test.value = r
@@ -220,7 +238,8 @@ async function save() {
     name: name.value.trim(),
     priority: priority.value,
     enabled: enabled.value,
-    conditions: builtConds.value,
+    match: sentMatch.value,
+    conditions: allConds.value,
     actions: builtActs.value,
   }
   const saved = await run(() =>
@@ -285,7 +304,39 @@ const amountOf = (t: TransactionView) => (t.kind === 'full' ? t.amountCents : 0)
       class="mb-2"
     />
 
-    <div class="text-subtitle-1 mt-2 mb-1">When a new transaction matches all of these</div>
+    <v-select
+      v-model="accountIds"
+      :items="accounts.map((a) => ({ title: a.name, value: a.id }))"
+      label="Accounts"
+      placeholder="All accounts"
+      persistent-placeholder
+      multiple
+      chips
+      closable-chips
+      density="compact"
+    />
+
+    <div class="d-flex align-center flex-wrap ga-3 mt-2 mb-2">
+      <span class="text-subtitle-1">
+        {{
+          conds.length > 1
+            ? 'When a new transaction matches'
+            : 'When a new transaction matches this'
+        }}
+      </span>
+      <v-btn-toggle
+        v-if="conds.length > 1"
+        v-model="match"
+        mandatory
+        divided
+        density="compact"
+        color="primary"
+        aria-label="How many conditions must match"
+      >
+        <v-btn value="all">All of these</v-btn>
+        <v-btn value="any">Any of these</v-btn>
+      </v-btn-toggle>
+    </div>
     <div v-for="(c, i) in conds" :key="i" class="d-flex ga-2 align-start flex-wrap">
       <v-select
         v-model="c.type"
@@ -330,14 +381,6 @@ const amountOf = (t: TransactionView) => (t.kind === 'full' ? t.amountCents : 0)
           style="min-width: 140px; flex: 1"
         />
       </template>
-      <v-select
-        v-else-if="c.type === 'account'"
-        v-model="c.accountId"
-        :items="accounts.map((a) => ({ title: a.name, value: a.id }))"
-        label="Account"
-        density="compact"
-        style="min-width: 200px; flex: 2"
-      />
       <v-btn-toggle
         v-else
         v-model="c.direction"
@@ -355,7 +398,7 @@ const amountOf = (t: TransactionView) => (t.kind === 'full' ? t.amountCents : 0)
         icon="mdi-close"
         variant="text"
         aria-label="Remove condition"
-        :disabled="conds.length <= 1"
+        :disabled="conds.length <= 1 && accountIds.length === 0"
         @click="conds.splice(i, 1)"
       />
     </div>
@@ -367,7 +410,7 @@ const amountOf = (t: TransactionView) => (t.kind === 'full' ? t.amountCents : 0)
         variant="text"
         size="small"
         prepend-icon="mdi-flask-outline"
-        :disabled="!builtConds.every((c) => c !== null)"
+        :disabled="!testable"
         @click="runTest"
         >Test on recent transactions</v-btn
       >

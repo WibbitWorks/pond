@@ -86,12 +86,6 @@ Noticed in the Pi trial: give backups their own place in the sidebar instead of 
 ## Pick the account when splitting into another Space
 Noticed by the owner: an Anthropic subscription is paid from a personal account, and a rule moves it to the business Space because it's really a business expense. The payment correctly stays on the personal account where the money left, but the business side has no account to belong to. When part of a transaction goes to another Space, let the person pick which account in that Space it is added to (and let a rule do the same). Check first how the business side should read in reports, so the same money isn't counted twice. This note was written from a short description, so confirm what the business Space should show before building it.
 
-## Rules for one account or for all
-Noticed by the owner: a rule should be able to apply to one chosen account or to every account. The same payee can mean different things on different accounts, such as a subscription paid from a personal card that a rule sends to the business Space. Offer "All accounts" as the plain default, with a way to pick one account (or a few) when needed. Keep it simple by default: someone who never picks an account gets today's behavior.
-
-## "And" and "or" in a rule's conditions
-Noticed by the owner: a rule's conditions should be able to say "and" or "or", such as payee contains A or B, or payee contains A and the amount is over a limit. Keep it simple by default: a rule with one condition, or conditions that all must match, works as it does today, and "or" is something a person adds only when they need it.
-
 ## Delete an account that has nothing in it
 Noticed by the owner: after setting up accounts by hand and then connecting SimpleFIN, Pond made new accounts instead of letting the person attach the bank's accounts to the ones they'd made. The only way to tidy up was to archive the empty ones, which still leave traces in lists. Matching a new bank account to one made by hand is built (`data-model.md`). Still wanted:
 - **Delete an account that has no transactions or balances.** A soft delete, like archiving but out of every list, and allowed only when nothing would be lost (no transactions, splits or balance history), as Spaces already work in `data-model.md`. Keep it in the audit log. An account with history can still only be archived.

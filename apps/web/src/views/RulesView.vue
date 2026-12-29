@@ -3,7 +3,7 @@ import type { AccountView, CategoryView, RuleRunSummary, RuleView } from '@pond/
 import { computed, onMounted, ref, watch } from 'vue'
 import { api } from '../api'
 import RuleDialog from '../components/rules/RuleDialog.vue'
-import { actionText, conditionText, type Lookups } from '../components/rules/ruleText'
+import { accountsText, actionText, conditionText, type Lookups } from '../components/rules/ruleText'
 import { useAction } from '../composables/useAction'
 import { useSpaceApi } from '../composables/useSpaceApi'
 import { useSpacesStore } from '../stores/spaces'
@@ -23,6 +23,9 @@ const lookups = computed<Lookups>(() => ({
   categories: new Map(categories.value.map((c) => [c.id, c.name])),
   spaces: new Map(spacesStore.spaces.map((s) => [s.id, s.name])),
 }))
+
+/** The conditions that are listed one by one; accounts are shown together. */
+const matched = (r: RuleView) => r.conditions.filter((c) => c.type !== 'account')
 
 async function load() {
   if (!space.spaceId.value) return
@@ -108,10 +111,18 @@ async function runNow() {
       <v-chip v-if="!r.enabled" size="x-small">Off</v-chip>
     </v-card-title>
     <v-card-text>
-      <div class="text-caption text-medium-emphasis">When</div>
-      <ul class="pl-4 mb-2">
-        <li v-for="(c, i) in r.conditions" :key="i">{{ conditionText(c, lookups) }}</li>
-      </ul>
+      <template v-if="matched(r).length">
+        <div class="text-caption text-medium-emphasis">
+          {{ r.match === 'any' && matched(r).length > 1 ? 'When any of these is true' : 'When' }}
+        </div>
+        <ul class="pl-4 mb-2">
+          <li v-for="(c, i) in matched(r)" :key="i">{{ conditionText(c, lookups) }}</li>
+        </ul>
+      </template>
+      <template v-if="accountsText(r.conditions, lookups)">
+        <div class="text-caption text-medium-emphasis">Only on</div>
+        <p class="mb-2">{{ accountsText(r.conditions, lookups) }}</p>
+      </template>
       <div class="text-caption text-medium-emphasis">Then</div>
       <ul class="pl-4">
         <li v-for="(a, i) in r.actions" :key="i">{{ actionText(a, lookups) }}</li>

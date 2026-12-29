@@ -20,6 +20,13 @@ const FIELDS: Record<string, string> = {
   any: 'The description or payee',
 }
 
+/** Which accounts a rule is for, or nothing when it is for all of them. */
+export function accountsText(conditions: RuleCondition[], l: Lookups): string {
+  return conditions
+    .flatMap((c) => (c.type === 'account' ? [l.accounts.get(c.accountId) ?? 'unknown'] : []))
+    .join(', ')
+}
+
 export function conditionText(c: RuleCondition, l: Lookups): string {
   switch (c.type) {
     case 'text':

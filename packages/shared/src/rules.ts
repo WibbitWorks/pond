@@ -2,8 +2,11 @@ import { z } from 'zod'
 import { centsSchema } from './ledger'
 
 /**
- * Rules (data-model.md): when a NEW transaction matches ALL of a rule's conditions, its actions
- * run. Shared so the server validates what the web form builds.
+ * Rules (data-model.md): when a NEW transaction matches a rule's conditions, its actions run.
+ * Shared so the server validates what the web form builds.
+ *
+ * Account conditions say which accounts a rule is for: the transaction must be on one of them.
+ * The other conditions must ALL hold, or ANY one of them, as the rule's `match` says.
  *
  * "matches" is a simple wildcard pattern (`*` any run of characters, `?` one character), not a
  * regular expression: user-written regexes can freeze a server (catastrophic backtracking).
@@ -60,6 +63,20 @@ export const actionSchema = z.union([
 ])
 export type RuleAction = z.infer<typeof actionSchema>
 
+export const ruleMatchSchema = z.enum(['all', 'any'])
+export type RuleMatch = z.infer<typeof ruleMatchSchema>
+
+const MAX_CONDITIONS = 10
+/** Accounts are counted apart, so picking several doesn't use up the room for conditions. */
+const conditionsSchema = z
+  .array(conditionSchema)
+  .min(1, 'Add at least one condition')
+  .max(60)
+  .refine(
+    (list) => list.filter((c) => c.type !== 'account').length <= MAX_CONDITIONS,
+    `A rule can have up to ${MAX_CONDITIONS} conditions`,
+  )
+
 const name = z.string().trim().min(1).max(80)
 const priority = z.number().int().min(0).max(100000)
 
@@ -67,7 +84,8 @@ export const createRuleSchema = z.object({
   name,
   priority: priority.default(100),
   enabled: z.boolean().default(true),
-  conditions: z.array(conditionSchema).min(1, 'Add at least one condition').max(10),
+  match: ruleMatchSchema.default('all'),
+  conditions: conditionsSchema,
   actions: z.array(actionSchema).min(1, 'Add at least one action').max(10),
 })
 export type CreateRuleInput = z.infer<typeof createRuleSchema>
@@ -77,14 +95,18 @@ export const updateRuleSchema = z
     name,
     priority,
     enabled: z.boolean(),
-    conditions: z.array(conditionSchema).min(1).max(10),
+    match: ruleMatchSchema,
+    conditions: conditionsSchema,
     actions: z.array(actionSchema).min(1).max(10),
   })
   .partial()
   .refine((v) => Object.keys(v).length > 0, 'nothing to update')
 export type UpdateRuleInput = z.infer<typeof updateRuleSchema>
 
-export const previewRuleSchema = z.object({ conditions: z.array(conditionSchema).min(1).max(10) })
+export const previewRuleSchema = z.object({
+  match: ruleMatchSchema.default('all'),
+  conditions: conditionsSchema,
+})
 
 export interface RuleView {
   id: string
@@ -92,6 +114,7 @@ export interface RuleView {
   name: string
   priority: number
   enabled: boolean
+  match: RuleMatch
   conditions: RuleCondition[]
   actions: RuleAction[]
 }

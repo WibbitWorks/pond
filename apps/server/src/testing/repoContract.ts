@@ -319,6 +319,7 @@ export function repoContract(label: string, make: () => Repos): void {
           name: 'r',
           priority: 1,
           enabled: true,
+          match: 'all',
           conditions: [],
           actions: [],
           createdBy: 'u1',
@@ -1205,6 +1206,7 @@ export function repoContract(label: string, make: () => Repos): void {
       name: `Rule ${id}`,
       priority,
       enabled: true,
+      match: 'all' as const,
       conditions: [
         {
           type: 'text' as const,
@@ -1223,7 +1225,8 @@ export function repoContract(label: string, make: () => Repos): void {
      * Inputs:   rules r2 (priority 20), r1 (priority 10) and r3 (priority 10) in Space S1, and one
      *           in S2; then change r1's name/enabled/conditions/actions; then delete r3
      * Expected: listed by priority then id for S1 only; conditions and actions round-trip as
-     *           structured data; update changes only the given fields; delete removes the rule
+     *           structured data; update changes only the given fields, including match "any";
+     *           delete removes the rule
      */
     it('stores rules per Space in priority order, with structured conditions and actions', () => {
       const r = withUser()
@@ -1234,22 +1237,28 @@ export function repoContract(label: string, make: () => Repos): void {
       expect(r.rules.listForSpace('S1').map((x) => x.id)).toEqual(['r1', 'r3', 'r2'])
       expect(r.rules.findById('r1')).toMatchObject({
         enabled: true,
+        match: 'all',
         createdBy: 'adm',
         actions: [{ type: 'set_payee', payee: 'Market' }],
       })
       r.rules.update('r1', {
         name: 'Renamed',
         enabled: false,
+        match: 'any',
         conditions: [{ type: 'direction', direction: 'out' }],
         actions: [{ type: 'mark_reimbursable' }],
       })
       expect(r.rules.findById('r1')).toMatchObject({
         name: 'Renamed',
         enabled: false,
+        match: 'any',
         priority: 10,
         conditions: [{ type: 'direction', direction: 'out' }],
         actions: [{ type: 'mark_reimbursable' }],
       })
+      // A change that doesn't mention match leaves it as it was.
+      r.rules.update('r1', { name: 'Again' })
+      expect(r.rules.findById('r1')?.match).toBe('any')
       r.rules.delete('r3')
       expect(r.rules.listForSpace('S1').map((x) => x.id)).toEqual(['r1', 'r2'])
       expect(r.rules.findById('none')).toBeUndefined()

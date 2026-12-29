@@ -69,6 +69,7 @@ const rule = (
     name: 'r',
     priority: 100,
     enabled: true,
+    match: 'all',
     conditions: [contains('market')],
     ...input,
   })
@@ -493,5 +494,36 @@ describe('runRulesOnExisting(deps, spaceId) and previewRule(deps, spaceId, condi
     const p = previewRule(w.deps, IDS.HOME, [contains('market')])
     expect(p).toMatchObject({ examined: 3, matched: 2 })
     expect(p.samples).toHaveLength(2)
+  })
+
+  /**
+   * Function: createRule, updateRule, previewRule, runRuleOnExisting with "any" and two accounts
+   * Inputs:   a HOME rule for Checking and Savings, "market" or "gas"; three transactions on those
+   *           accounts (market, gas, pharmacy); then the rule is changed to "all"
+   * Expected: stored as "any"; preview matches 2 and running it changes 2; after the change the
+   *           rule reads "all" and the preview for it matches 0
+   */
+  it('keeps and applies a rule that matches any condition on chosen accounts', () => {
+    const w = makeLedgerWorld()
+    newTxn(w, 'CORNER MARKET')
+    newTxn(w, 'GAS STATION', -2000, IDS.SAVINGS)
+    newTxn(w, 'PHARMACY')
+    const conditions = [
+      { type: 'account' as const, accountId: IDS.CHECKING },
+      { type: 'account' as const, accountId: IDS.SAVINGS },
+      contains('market'),
+      contains('gas'),
+    ]
+    const r = rule(w, 'ann', {
+      match: 'any',
+      conditions,
+      actions: [{ type: 'set_payee', payee: 'Errand' }],
+    })
+    expect(r.match).toBe('any')
+    expect(previewRule(w.deps, IDS.HOME, conditions, 'any').matched).toBe(2)
+    expect(runRuleOnExisting(w.deps, IDS.HOME, r.id).changed).toBe(2)
+    const changed = updateRule(w.deps, w.actors.ann, IDS.HOME, r.id, { match: 'all' })
+    expect(changed.match).toBe('all')
+    expect(previewRule(w.deps, IDS.HOME, conditions, changed.match).matched).toBe(0)
   })
 })

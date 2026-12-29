@@ -1,4 +1,4 @@
-import type { RuleAction, RuleCondition } from '@pond/shared'
+import type { RuleAction, RuleCondition, RuleMatch } from '@pond/shared'
 
 /**
  * The rules engine: pure functions, no database. Given a transaction's facts and the Space's
@@ -17,6 +17,8 @@ export interface RuleLike {
   id: string
   priority: number
   enabled: boolean
+  /** Whether all of the conditions must hold (the default) or any one of them. */
+  match?: RuleMatch
   conditions: RuleCondition[]
   actions: RuleAction[]
 }
@@ -95,9 +97,20 @@ export function conditionMatches(c: RuleCondition, t: RuleInput): boolean {
   }
 }
 
-/** A rule matches only if it has conditions and every one of them holds. */
-export const ruleMatches = (rule: Pick<RuleLike, 'conditions'>, t: RuleInput): boolean =>
-  rule.conditions.length > 0 && rule.conditions.every((c) => conditionMatches(c, t))
+/**
+ * A rule with no conditions matches nothing. Account conditions come first: if there are any, the
+ * transaction must be on one of those accounts. Then all of the other conditions must hold, or
+ * with `match: 'any'` at least one of them.
+ */
+export function ruleMatches(rule: Pick<RuleLike, 'conditions' | 'match'>, t: RuleInput): boolean {
+  if (rule.conditions.length === 0) return false
+  const accounts = rule.conditions.filter((c) => c.type === 'account')
+  if (accounts.length > 0 && !accounts.some((c) => conditionMatches(c, t))) return false
+  const rest = rule.conditions.filter((c) => c.type !== 'account')
+  if (rest.length === 0) return true
+  const holds = (c: RuleCondition) => conditionMatches(c, t)
+  return rule.match === 'any' ? rest.some(holds) : rest.every(holds)
+}
 
 export interface RuleOutcome {
   payee?: string

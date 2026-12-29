@@ -135,6 +135,7 @@ describe('an archived Space and the ledger', () => {
       name: 'Tidy',
       priority: 1,
       enabled: true,
+      match: 'all',
       conditions: [{ type: 'text', field: 'description', op: 'contains', value: 'Shop' }],
       actions: [{ type: 'set_payee', payee: 'Changed' }],
     })
