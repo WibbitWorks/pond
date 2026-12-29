@@ -43,6 +43,11 @@ async function atCodeStep() {
 
 describe('<LoginView />', () => {
   beforeEach(() => {
+    // No certificate to offer: the screen asks for one, and there is no server here.
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('')),
+    )
     setActivePinia(createPinia())
     apiMock.mockReset()
   })

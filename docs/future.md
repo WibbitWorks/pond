@@ -71,9 +71,6 @@ An account an administrator creates keeps the administrator's password until the
 ## A simpler way to back up off-site
 Online backups through rclone were removed because setting them up asked too much of a home user (`simple-setup-design.md`). What's lost is automatic off-site backup. Only worth revisiting if someone can turn it on without a terminal or a pasted setup. Not planned.
 
-## Get the certificate from Pond itself
-Noticed in the Pi trial: trusting the certificate on a phone means copying a file off the Pi with `scp` and sending it on, which a household member won't do. Offer the public certificate as a download from Pond's address, with the steps for that device. Care needed: the download happens before the device trusts Pond, so someone on the network could swap the file; show how to compare its fingerprint with the Pi's. Serve only the public certificate, never the folder that holds its private key.
-
 ## Fill in the time zone for the person installing
 `America/Chicago` mistyped as `American/Chicago` now stops Pond with one plain line in the log, but it still restarts over and over until fixed. The install guide could fill `POND_TIMEZONE` from `timedatectl show -p Timezone --value` instead of having it typed, and `docker compose config -q` can't catch it.
 

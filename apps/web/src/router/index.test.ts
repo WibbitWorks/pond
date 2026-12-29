@@ -31,4 +31,20 @@ describe('router addresses', () => {
     await router.push('/backups')
     expect(router.currentRoute.value.name).toBe('backups')
   })
+
+  /**
+   * Function: the navigation guard on the certificate page
+   * Inputs:   /certificate with nobody signed in, on a set-up Pond and on a brand-new one
+   * Expected: the page opens both times, without going to sign-in or set-up
+   */
+  it('opens the certificate page before anyone signs in', async () => {
+    setActivePinia(createPinia())
+    const auth = useAuthStore()
+    for (const setupRequired of [false, true]) {
+      auth.$patch({ loaded: true, user: null, setupRequired })
+      await router.push('/certificate')
+      expect(router.currentRoute.value.name).toBe('certificate')
+      await router.push('/nope')
+    }
+  })
 })

@@ -120,6 +120,11 @@ const toggleTheme = () => theme.change(isDark() ? 'light' : 'dark')
         </v-btn>
       </template>
       <v-list>
+        <v-list-item
+          prepend-icon="mdi-cellphone-link"
+          title="Set up a phone or computer"
+          to="/certificate"
+        />
         <v-list-item prepend-icon="mdi-logout" title="Sign out" @click="signOut" />
       </v-list>
     </v-menu>
