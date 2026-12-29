@@ -142,7 +142,7 @@ async function backUp(destination: 'download' | 'folder') {
 </script>
 
 <template>
-  <h2 class="text-h6 mb-1">Backups</h2>
+  <h1 class="text-h5 mb-1">Backups</h1>
   <p class="text-body-2 text-medium-emphasis mb-3">
     A backup holds everything in Pond, encrypted with a passphrase only backups use.
   </p>

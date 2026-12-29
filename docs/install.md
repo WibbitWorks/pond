@@ -290,7 +290,7 @@ Enter your name, a username and a password of at least 12 characters that you do
 
 ## 9. Make your first backup
 
-In **Settings → Backups**:
+On the **Backups** page (in the sidebar):
 
 1. Select **Set passphrase**. **If you lose this passphrase, your backups can't be opened,** and no one can recover it. Save it somewhere that isn't the Pi.
 2. Turn on **Save backups to the backup folder**.
@@ -388,7 +388,7 @@ scp "<your-username>@pond.local:<the file name>.pond" .
 2. **The new Pi has a new certificate.** On each device, remove trust in the old one and repeat step 7.
 3. Open Pond. On **Set up Pond**, choose **Restore from a backup**. Don't create an account.
 4. Choose the file, enter the backup passphrase and select **Check this backup**. Look over what it contains, tick the box and select **Restore**. Pond restarts by itself.
-5. Sign in. In **Settings → Backups**, if Pond says its marker is missing from the folder, select **Reconnect the folder**. Then make a new backup.
+5. Sign in. On the **Backups** page, if Pond says its marker is missing from the folder, select **Reconnect the folder**. Then make a new backup.
 
 Do this soon after starting the new Pond: until it's restored, anyone on your network could claim it.
 
@@ -396,7 +396,7 @@ Pond accepts backup files up to 2 GB. A backup made by a newer Pond is refused: 
 
 ### Restore on a Pond that's still working
 
-In **Settings → Backups → Restore from a backup**. **This replaces everything in Pond.** Pond keeps a safety copy of what it had.
+On the **Backups** page, under **Restore**, select **Restore from a backup**. **This replaces everything in Pond.** Pond keeps a safety copy of what it had.
 
 ## Erase Pond and start over
 

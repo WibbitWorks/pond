@@ -21,9 +21,15 @@ const pads = usePadsStore()
 const spaceSwitches = useSpaceSwitches(() => spaces.active?.id)
 const router = useRouter()
 const route = useRoute()
-// Every page but Settings is about a Space, so without one they'd only be empty or broken.
+const nav = computed(() => coreNav.filter((i) => !('admin' in i) || auth.user?.isAdmin))
+// Every page but Settings and Backups is about a Space, so without one they'd only be empty or
+// broken.
 const needsSpace = computed(
-  () => spaces.loaded && spaces.spaces.length === 0 && route.name !== 'settings',
+  () =>
+    spaces.loaded &&
+    spaces.spaces.length === 0 &&
+    route.name !== 'settings' &&
+    route.name !== 'backups',
 )
 onMounted(() => spaces.load())
 // Pads running in the active Space add their sidebar entries, widgets and panels.
@@ -53,7 +59,7 @@ const toggleTheme = () => theme.change(isDark() ? 'light' : 'dark')
     </div>
     <v-list nav density="comfortable">
       <v-list-item
-        v-for="item in coreNav"
+        v-for="item in nav"
         :key="item.name"
         :to="item.path"
         :prepend-icon="item.icon"
