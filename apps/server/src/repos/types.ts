@@ -256,6 +256,13 @@ export interface AccountRepo {
   listForConnection(connectionId: string): AccountRecord[]
   /** Removes an account that has no transactions or imports, with its balance history. */
   delete(id: string): void
+  /** Any transaction on the account, removed ones included: they are still history. */
+  hasTransactions(id: string): boolean
+  /**
+   * A person deleting an empty account. The row is kept, but `findById` and `listForSpace` no
+   * longer return it and it doesn't count towards its Space's contents.
+   */
+  softDelete(id: string, at: string): void
 }
 
 export interface BalanceSnapshotRecord {

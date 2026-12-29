@@ -496,6 +496,32 @@ export function repoContract(label: string, make: () => Repos): void {
     })
 
     /**
+     * Function: accounts.softDelete, hasTransactions, spaces.contents, spaces.delete
+     * Inputs:   an account in a Space of its own with one balance; then deleted by a person
+     * Expected: it has no transactions; afterwards it isn't found or listed (archived included),
+     *           the Space counts no accounts and can itself be deleted
+     */
+    it('hides a deleted account and lets its Space be deleted', () => {
+      const r = ledgerWorld()
+      r.spaces.create(buildSpace({ id: 'S9', name: 'Spare' }))
+      r.accounts.create(buildAccount({ id: 'spare', primarySpaceId: 'S9' }))
+      r.balances.upsert({
+        id: 'b9',
+        accountId: 'spare',
+        date: '2030-01-01',
+        balanceCents: 1,
+        source: 'manual',
+      })
+      expect(r.accounts.hasTransactions('spare')).toBe(false)
+      r.accounts.softDelete('spare', '2030-02-01T00:00:00.000Z')
+      expect(r.accounts.findById('spare')).toBeUndefined()
+      expect(r.accounts.listForSpace('S9', { includeArchived: true })).toEqual([])
+      expect(r.spaces.contents('S9').accounts).toBe(0)
+      r.spaces.delete('S9')
+      expect(r.spaces.findById('S9')).toBeUndefined()
+    })
+
+    /**
      * Function: accounts.delete
      * Inputs:   an account with a balance and no transactions
      * Expected: the account and its balance history are gone

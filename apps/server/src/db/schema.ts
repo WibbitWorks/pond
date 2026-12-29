@@ -251,6 +251,8 @@ export const accounts = sqliteTable(
     hidden: integer('hidden', { mode: 'boolean' }).notNull().default(false),
     lastFour: text('last_four'),
     archivedAt: text('archived_at'),
+    /** Set when an empty account is deleted. The row stays, but nothing finds it any more. */
+    deletedAt: text('deleted_at'),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

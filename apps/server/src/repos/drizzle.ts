@@ -8,6 +8,7 @@ import {
   gte,
   inArray,
   isNull,
+  isNotNull,
   lt,
   lte,
   ne,
@@ -345,7 +346,10 @@ export function createDrizzleRepos(
             .all() as { name: string }[]
         ).map((t) => t.name.replace(/"/g, ''))
         return {
-          accounts: count('SELECT count(*) AS n FROM accounts WHERE primary_space_id = ?', spaceId),
+          accounts: count(
+            'SELECT count(*) AS n FROM accounts WHERE primary_space_id = ? AND deleted_at IS NULL',
+            spaceId,
+          ),
           splits: count('SELECT count(*) AS n FROM splits WHERE space_id = ?', spaceId),
           appRows: padTables.reduce(
             (sum, name) =>
@@ -362,6 +366,18 @@ export function createDrizzleRepos(
             .where(and(eq(settings.scope, 'space'), eq(settings.scopeId, spaceId)))
             .run()
           db.delete(rules).where(eq(rules.spaceId, spaceId)).run()
+          // Deleted accounts were empty; what little points at them goes with them.
+          const gone = db
+            .select({ id: accounts.id })
+            .from(accounts)
+            .where(and(eq(accounts.primarySpaceId, spaceId), isNotNull(accounts.deletedAt)))
+            .all()
+            .map((a) => a.id)
+          if (gone.length) {
+            db.delete(balanceSnapshots).where(inArray(balanceSnapshots.accountId, gone)).run()
+            db.delete(importBatches).where(inArray(importBatches.accountId, gone)).run()
+            db.delete(accounts).where(inArray(accounts.id, gone)).run()
+          }
           db.delete(categories).where(eq(categories.spaceId, spaceId)).run()
           db.delete(spaceMembers).where(eq(spaceMembers.spaceId, spaceId)).run()
           db.delete(spaces).where(eq(spaces.id, spaceId)).run()
@@ -608,7 +624,11 @@ export function createDrizzleRepos(
               .run(),
         ),
       findById: (id) => {
-        const r = db.select().from(accounts).where(eq(accounts.id, id)).get()
+        const r = db
+          .select()
+          .from(accounts)
+          .where(and(eq(accounts.id, id), isNull(accounts.deletedAt)))
+          .get()
         return r && toAccount(r)
       },
       listForSpace: (spaceId, opts) =>
@@ -618,6 +638,7 @@ export function createDrizzleRepos(
           .where(
             and(
               eq(accounts.primarySpaceId, spaceId),
+              isNull(accounts.deletedAt),
               opts?.includeArchived ? undefined : isNull(accounts.archivedAt),
             ),
           )
@@ -651,6 +672,19 @@ export function createDrizzleRepos(
           db.delete(balanceSnapshots).where(eq(balanceSnapshots.accountId, id)).run()
           db.delete(accounts).where(eq(accounts.id, id)).run()
         })(),
+      hasTransactions: (id) =>
+        db
+          .select({ id: transactions.id })
+          .from(transactions)
+          .where(eq(transactions.accountId, id))
+          .limit(1)
+          .get() !== undefined,
+      softDelete: (id, at) =>
+        void db
+          .update(accounts)
+          .set({ deletedAt: at, updatedAt: iso() })
+          .where(eq(accounts.id, id))
+          .run(),
     },
 
     balances: {

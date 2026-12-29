@@ -24,7 +24,7 @@
 **Archiving and deleting a Space** (admin only):
 - **Archived** (`archived_at` set): nothing is deleted. The Space leaves every list; all its routes answer 404; nothing new can be put in it (splits, rules, transfers, assigning bank accounts); its bank accounts aren't synced; LilyPads get no events and run no jobs for it. A part of another Space's transaction that sits in it is frozen: that part can't be removed or changed, and the transaction's date or amount can't change, it can't be deleted, linked or unlinked as a transfer, or rewritten by rules. Other fields stay editable.
 - **Restored:** members and app switches are as they were. Connections with accounts in the Space forget their last sync time, so the next sync looks back as far as a first sync (90 days). **Anything older than that which happened while it was archived is not fetched.**
-- **Deleted:** only when the Space has no accounts (archived ones included), no split of any transaction, and no row in any LilyPad table (including data kept after an uninstall). Its members, categories, rules, app switches and settings go with it. Audit entries stay.
+- **Deleted:** only when the Space has no accounts (archived ones included, deleted ones not), no split of any transaction, and no row in any LilyPad table (including data kept after an uninstall). Its members, categories, rules, app switches and settings go with it. Audit entries stay.
 
 **space_members**: `space_id`, `user_id`, `role` (owner | editor | viewer). Primary key is (`space_id`, `user_id`). Admins don't need rows; they see everything.
 
@@ -34,9 +34,10 @@
 
 > **Built in M3:** `connections` (`access_url_enc` is nullable: it is cleared when a connection is revoked), `accounts.connection_id` with the `(connection_id, external_id)` unique index, and two bookkeeping columns on `transactions`: `user_edited` (true once a person changed it, so sync leaves their edits alone) and `superseded_by` (on a pending transaction the bank replaced with a posted one, the posted one's id).
 
-**accounts**: `id`, `connection_id?` (null for manual), `external_id?` (SimpleFIN account id), `institution_name?`, `name`, `nickname?`, `type` (checking | savings | credit_card | loan | brokerage | retirement | cash | property | other), `currency`, `primary_space_id?`, `is_manual`, `include_in_net_worth`, `sync_enabled`, `hidden`, `last_four?`, `archived_at?`
+**accounts**: `id`, `connection_id?` (null for manual), `external_id?` (SimpleFIN account id), `institution_name?`, `name`, `nickname?`, `type` (checking | savings | credit_card | loan | brokerage | retirement | cash | property | other), `currency`, `primary_space_id?`, `is_manual`, `include_in_net_worth`, `sync_enabled`, `hidden`, `last_four?`, `archived_at?`, `deleted_at?` (schema v11)
 - unique (`connection_id`, `external_id`)
 - Manual accounts work exactly like synced ones, minus sync.
+- **Deleting:** only an account made by hand with no transactions (removed ones count) and named by no rule. It is a soft delete (`deleted_at`): the repository no longer returns it anywhere, so its balances stop counting in net worth, past months included, and the screen says so first. It can't be undone in Pond and is in the audit log. Anything with history can only be archived.
 - **Matching:** a bank account that isn't tracked yet can be matched to an account made by hand (same currency, in use). The hand-made account keeps its name, Space and history and takes the bank's `connection_id` and `external_id`; the unused row made for the bank account is deleted. It can't be undone.
 - On an account's first bank transactions, ones already entered by hand or imported (same amount, dates within 3 days, each used once) become the bank's instead of being added twice. They take the bank's date and description; what was typed stays as the payee if that was empty.
 

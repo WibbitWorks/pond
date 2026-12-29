@@ -26,6 +26,7 @@ export const ACTIONS: Record<string, string> = {
   'user.role_changed': 'Changed who is an administrator',
   'user.disabled': 'Turned off an account',
   'user.enabled': 'Turned an account back on',
+  'account.deleted': 'Deleted an empty account',
   'space.created': 'Created a Space',
   'space.updated': 'Changed a Space',
   'space.archived': 'Archived a Space',

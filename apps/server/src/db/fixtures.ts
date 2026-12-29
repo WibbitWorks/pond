@@ -343,4 +343,22 @@ export const SCHEMA_FIXTURES: SchemaFixture[] = [
         throw new Error('rule changed')
     },
   },
+  {
+    version: 11,
+    description: 'Deleting empty accounts (accounts.deleted_at)',
+    seed(db) {
+      db.exec(`
+        INSERT INTO accounts (id, name, type, currency, is_manual)
+          VALUES ('a11', 'Checking', 'checking', 'USD', 1);
+      `)
+    },
+    verify(db) {
+      const row = one<{ name: string; deleted_at: string | null }>(
+        db,
+        "SELECT name, deleted_at FROM accounts WHERE id = 'a11'",
+      )
+      // An account from before the upgrade is not deleted.
+      if (row.name !== 'Checking' || row.deleted_at !== null) throw new Error('account changed')
+    },
+  },
 ]

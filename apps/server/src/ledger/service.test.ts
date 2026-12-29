@@ -5,6 +5,7 @@ import {
   createAccount,
   createCategory,
   createTransaction,
+  deleteAccount,
   getTransaction,
   linkTransfer,
   listAccounts,
@@ -794,5 +795,80 @@ describe('ledger invariants across all writes', () => {
     }).id
     removeTransaction(w.deps, IDS.HOME, b)
     expect(w.repos.transactions.findInvariantViolations()).toEqual([])
+  })
+})
+
+describe('deleteAccount(deps, spaceId, accountId)', () => {
+  const spare = (w: ReturnType<typeof makeLedgerWorld>) =>
+    createAccount(w.deps, IDS.HOME, {
+      name: 'Spare',
+      type: 'checking',
+      includeInNetWorth: true,
+      openingBalanceCents: 100,
+    })
+
+  /**
+   * Inputs:   a hand-made account with an opening balance and no transactions, deleted
+   * Expected: offered as deletable; afterwards it isn't listed, even with archived ones, and no
+   *           transaction can be added to it
+   */
+  it('deletes an empty account made by hand', () => {
+    const w = makeLedgerWorld()
+    const a = spare(w)
+    expect(a.canDelete).toBe(true)
+    deleteAccount(w.deps, IDS.HOME, a.id)
+    expect(listAccounts(w.deps, IDS.HOME, true).map((x) => x.id)).not.toContain(a.id)
+    expect(
+      codeOf(() =>
+        createTransaction(w.deps, w.actors.ann, IDS.HOME, {
+          accountId: a.id,
+          date: '2030-01-10',
+          amountCents: -1,
+          description: 'late',
+        }),
+      ),
+    ).not.toBe('no error')
+  })
+
+  /**
+   * Inputs:   an account whose only transaction was removed; one a rule names; one fed by a bank;
+   *           an account of HOME deleted through BIZ
+   * Expected: "account_has_transactions" (and not offered), "account_used_by_rule",
+   *           "account_from_bank", "not_found"; all are still listed
+   */
+  it('refuses when something would be lost or left pointing at nothing', () => {
+    const w = makeLedgerWorld()
+    const used = spare(w)
+    const t = createTransaction(w.deps, w.actors.ann, IDS.HOME, {
+      accountId: used.id,
+      date: '2030-01-10',
+      amountCents: -1,
+      description: 'x',
+    })
+    removeTransaction(w.deps, IDS.HOME, t.id)
+    expect(codeOf(() => deleteAccount(w.deps, IDS.HOME, used.id))).toBe('account_has_transactions')
+    expect(listAccounts(w.deps, IDS.HOME).find((x) => x.id === used.id)?.canDelete).toBe(false)
+
+    const ruled = spare(w)
+    w.repos.rules.create({
+      id: 'r-acct',
+      spaceId: IDS.HOME,
+      name: 'r',
+      priority: 1,
+      enabled: true,
+      match: 'all',
+      conditions: [{ type: 'account', accountId: ruled.id }],
+      actions: [{ type: 'mark_reimbursable' }],
+      createdBy: w.actors.ann.id,
+    })
+    expect(codeOf(() => deleteAccount(w.deps, IDS.HOME, ruled.id))).toBe('account_used_by_rule')
+
+    const bank = spare(w)
+    w.repos.accounts.update(bank.id, { connectionId: 'conn-1' })
+    expect(codeOf(() => deleteAccount(w.deps, IDS.HOME, bank.id))).toBe('account_from_bank')
+    expect(codeOf(() => deleteAccount(w.deps, IDS.BIZ, bank.id))).toBe('not_found')
+    expect(listAccounts(w.deps, IDS.HOME).map((x) => x.id)).toEqual(
+      expect.arrayContaining([used.id, ruled.id, bank.id]),
+    )
   })
 })
