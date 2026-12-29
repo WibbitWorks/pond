@@ -67,12 +67,14 @@
 
 > **Built in M4:** `rules` (with `created_by`, the person whose permissions limit "move to Space" and "link as transfer" when the rule runs, and structured JSON `conditions` / `actions` validated by `packages/shared/src/rules.ts`), `import_batches`, and `transactions.import_batch_id`. v1 reviews CSV rows in the browser before saving, so batches are written once, with status `done`; `pending` and `review` are reserved for a future stored-upload flow.
 
-**rules**: `id`, `space_id`, `name`, `priority`, `enabled`, `conditions` (JSON), `actions` (JSON)
+**rules**: `id`, `space_id`, `name`, `priority`, `enabled`, `match_any` (schema v10), `conditions` (JSON), `actions` (JSON)
 - Conditions: description/payee contains or matches, amount range, account, direction.
 - Actions: set payee, set category, move to Space, mark reimbursable, link as transfer.
 - "Make a rule from this" on a transaction opens the rule form with one text condition (the payee, or else the description without its trailing reference numbers), the chosen category, and the other Space if the money was put in one. It shows how many recent transactions would match before anything is saved.
 - A rule saved from a transaction also fills in that transaction's open form (category, payee, Space, reimbursable), so Save keeps them. Money divided into several splits is left as it is, and that transaction isn't counted in the offer below.
 - After a rule is saved, Pond offers to apply it to the uncategorized, unedited transactions it already matches. All the Space's rules apply to those, so priority works as for new ones.
+- A rule is for all of the Space's accounts unless some are picked. Each picked account is an `account` condition, and the transaction must be on one of them.
+- The other conditions must all match, or any one of them (`match_any`). The form only asks once there are two. There is no mixing of "and" and "or" inside one rule; make a second rule for that.
 - Rules run in priority order on new transactions, never on ones a user has edited.
 
 **import_batches**: `id`, `account_id`, `filename`, `format` (csv), `column_map` (JSON), `status` (pending | review | done | error), `row_count`, `created_by`

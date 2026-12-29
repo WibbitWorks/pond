@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { actionText, conditionText, type Lookups } from './ruleText'
+import { accountsText, actionText, conditionText, type Lookups } from './ruleText'
 
 const l: Lookups = {
   accounts: new Map([['a1', 'Checking']]),
@@ -52,5 +52,25 @@ describe('actionText(action, lookups)', () => {
     )
     expect(actionText({ type: 'mark_reimbursable' }, l)).toBe('Mark as reimbursable')
     expect(actionText({ type: 'link_transfer' }, l)).toContain('transfer')
+  })
+})
+
+describe('accountsText(conditions, lookups)', () => {
+  /**
+   * Inputs:   conditions naming Checking and an unknown account beside a text condition; then none
+   * Expected: "Checking, unknown"; an empty string (the rule is for all accounts)
+   */
+  it('lists the chosen accounts', () => {
+    expect(
+      accountsText(
+        [
+          { type: 'account', accountId: 'a1' },
+          { type: 'direction', direction: 'in' },
+          { type: 'account', accountId: 'gone' },
+        ],
+        l,
+      ),
+    ).toBe('Checking, unknown')
+    expect(accountsText([{ type: 'direction', direction: 'in' }], l)).toBe('')
   })
 })

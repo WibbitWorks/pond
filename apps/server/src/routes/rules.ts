@@ -50,7 +50,7 @@ export function registerRuleRoutes(
     'editor',
     validateBody(previewRuleSchema),
     run((req, res) => {
-      res.json(previewRule(deps, space(req), req.body.conditions))
+      res.json(previewRule(deps, space(req), req.body.conditions, req.body.match))
     }),
   )
 

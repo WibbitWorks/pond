@@ -1,0 +1,1 @@
+ALTER TABLE `rules` ADD `match_any` integer DEFAULT false NOT NULL;

@@ -1,4 +1,4 @@
-import type { RuleAction, RuleCondition } from '@pond/shared'
+import type { RuleAction, RuleCondition, RuleMatch } from '@pond/shared'
 import type { PadStore, SplitSumOptions, SplitSumRow } from '@pond/sdk'
 import type { Role } from '../types.js'
 
@@ -503,6 +503,7 @@ export interface RuleRecord {
   name: string
   priority: number
   enabled: boolean
+  match: RuleMatch
   conditions: RuleCondition[]
   actions: RuleAction[]
   createdBy: string
@@ -516,7 +517,10 @@ export interface RuleRepo {
   update(
     id: string,
     patch: Partial<
-      Pick<RuleRecord, 'name' | 'priority' | 'enabled' | 'conditions' | 'actions' | 'createdBy'>
+      Pick<
+        RuleRecord,
+        'name' | 'priority' | 'enabled' | 'match' | 'conditions' | 'actions' | 'createdBy'
+      >
     >,
   ): void
   delete(id: string): void

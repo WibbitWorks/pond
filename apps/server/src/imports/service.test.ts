@@ -174,6 +174,7 @@ describe('commitImport(deps, actor, spaceId, input)', () => {
       name: 'Market',
       priority: 1,
       enabled: true,
+      match: 'all',
       conditions: [{ type: 'text', field: 'description', op: 'contains', value: 'market' }],
       actions: [{ type: 'set_category', categoryId: groceries }],
     })
@@ -308,6 +309,7 @@ describe('commitImport(deps, actor, spaceId, input) with a large file', () => {
       name: 'Market',
       priority: 1,
       enabled: true,
+      match: 'all',
       conditions: [{ type: 'text', field: 'description', op: 'contains', value: 'market' }],
       actions: [{ type: 'set_category', categoryId: w.category('HOME', 'Groceries') }],
     })

@@ -918,6 +918,7 @@ describe('syncConnection: rules on new bank transactions (M4)', () => {
       name: 'Coffee',
       priority: 1,
       enabled: true,
+      match: 'all',
       conditions: [{ type: 'text', field: 'description', op: 'contains', value: 'coffee' }],
       actions: [
         { type: 'set_category', categoryId: 'cat-coffee' },
@@ -980,6 +981,7 @@ describe('syncConnection: rules on new bank transactions (M4)', () => {
       name: 'Coffee',
       priority: 1,
       enabled: true,
+      match: 'all',
       conditions: [{ type: 'text', field: 'description', op: 'contains', value: 'coffee' }],
       actions: [{ type: 'set_category', categoryId: 'cat-coffee' }],
     })

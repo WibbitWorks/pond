@@ -2,6 +2,7 @@ import type {
   CreateRuleInput,
   RuleAction,
   RuleCondition,
+  RuleMatch,
   RuleRunSummary,
   RuleView,
   TransactionView,
@@ -44,6 +45,7 @@ export const ruleView = (r: RuleRecord): RuleView => ({
   name: r.name,
   priority: r.priority,
   enabled: r.enabled,
+  match: r.match,
   conditions: r.conditions,
   actions: r.actions,
 })
@@ -97,6 +99,7 @@ export function createRule(
     name: input.name,
     priority: input.priority,
     enabled: input.enabled,
+    match: input.match,
     conditions: input.conditions,
     actions: input.actions,
     createdBy: actor.id,
@@ -117,7 +120,8 @@ export function updateRule(
   const actions = input.actions ?? rule.actions
   validateReferences(d, actor, spaceId, conditions, actions)
   // Whoever last changed what a rule does is the one whose permissions it runs under.
-  const changesBehavior = input.conditions !== undefined || input.actions !== undefined
+  const changesBehavior =
+    input.match !== undefined || input.conditions !== undefined || input.actions !== undefined
   d.repos.rules.update(ruleId, { ...input, ...(changesBehavior ? { createdBy: actor.id } : {}) })
   return ruleView(d.repos.rules.findById(ruleId)!)
 }
@@ -343,7 +347,12 @@ export function runRuleOnExisting(
 const PREVIEW_LOOKBACK = 2000
 
 /** "Test this rule": how many recent transactions would these conditions match, and a few examples. */
-export function previewRule(d: Deps, spaceId: string, conditions: RuleCondition[]) {
+export function previewRule(
+  d: Deps,
+  spaceId: string,
+  conditions: RuleCondition[],
+  match: RuleMatch = 'all',
+) {
   let examined = 0
   let matched = 0
   const samples: TransactionView[] = []
@@ -354,7 +363,7 @@ export function previewRule(d: Deps, spaceId: string, conditions: RuleCondition[
     for (const r of rows) {
       if (r.account.primarySpaceId !== spaceId) continue
       examined++
-      if (!ruleMatches({ conditions }, ruleInput(r))) continue
+      if (!ruleMatches({ conditions, match }, ruleInput(r))) continue
       matched++
       const v = viewTransaction(r.txn, r.splits, r.account, spaceId)
       if (v && samples.length < 10) samples.push(v)

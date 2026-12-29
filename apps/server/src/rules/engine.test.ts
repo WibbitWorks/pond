@@ -251,3 +251,34 @@ describe('evaluateRules(rules, transaction)', () => {
     })
   })
 })
+
+describe('ruleMatches: accounts and "any"', () => {
+  const market = text('contains', 'market')
+  const gas = text('contains', 'gas')
+  const big: RuleCondition = { type: 'amount', minCents: 10000 }
+  const on = (accountId: string): RuleCondition => ({ type: 'account', accountId })
+
+  /**
+   * Function: ruleMatches(rule, transaction)
+   * Inputs:   a market purchase of $42.50; "market" and "over $100" joined by all, then by any;
+   *           "gas" or "over $100" joined by any
+   * Expected: all: false; any: true; any with neither holding: false
+   */
+  it('needs every condition, or just one with match "any"', () => {
+    expect(ruleMatches({ match: 'all', conditions: [market, big] }, tx())).toBe(false)
+    expect(ruleMatches({ match: 'any', conditions: [market, big] }, tx())).toBe(true)
+    expect(ruleMatches({ match: 'any', conditions: [gas, big] }, tx())).toBe(false)
+  })
+  /**
+   * Function: ruleMatches(rule, transaction)
+   * Inputs:   a market purchase on acct-1; rules for acct-2, for acct-1 and acct-2, and for acct-2
+   *           with "market" or "gas"; a rule with only the account acct-1
+   * Expected: false; true; false (the account still limits an "any" rule); true
+   */
+  it('only matches on the chosen accounts, whichever way the conditions are joined', () => {
+    expect(ruleMatches({ conditions: [on('acct-2'), market] }, tx())).toBe(false)
+    expect(ruleMatches({ conditions: [on('acct-1'), on('acct-2'), market] }, tx())).toBe(true)
+    expect(ruleMatches({ match: 'any', conditions: [on('acct-2'), market, gas] }, tx())).toBe(false)
+    expect(ruleMatches({ match: 'any', conditions: [on('acct-1')] }, tx())).toBe(true)
+  })
+})

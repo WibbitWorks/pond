@@ -148,6 +148,7 @@ export function createDrizzleRepos(
     name: r.name,
     priority: r.priority,
     enabled: r.enabled,
+    match: r.matchAny ? 'any' : 'all',
     conditions: r.conditions as RuleRecord['conditions'],
     actions: r.actions as RuleRecord['actions'],
     createdBy: r.createdBy,
@@ -479,7 +480,7 @@ export function createDrizzleRepos(
           () =>
             void db
               .insert(rules)
-              .values({ ...r, createdAt: iso(), updatedAt: iso() })
+              .values({ ...r, matchAny: r.match === 'any', createdAt: iso(), updatedAt: iso() })
               .run(),
         ),
       findById: (id) => {
@@ -494,10 +495,14 @@ export function createDrizzleRepos(
           .orderBy(asc(rules.priority), asc(rules.id))
           .all()
           .map(toRule),
-      update: (id, patch) =>
+      update: (id, { match, ...patch }) =>
         void db
           .update(rules)
-          .set({ ...patch, updatedAt: iso() })
+          .set({
+            ...patch,
+            ...(match ? { matchAny: match === 'any' } : {}),
+            updatedAt: iso(),
+          })
           .where(eq(rules.id, id))
           .run(),
       delete: (id) => void db.delete(rules).where(eq(rules.id, id)).run(),

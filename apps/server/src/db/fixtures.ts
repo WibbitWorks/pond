@@ -320,4 +320,27 @@ export const SCHEMA_FIXTURES: SchemaFixture[] = [
       if (row.n !== 1) throw new Error(`dismissed pairs lost: ${row.n}`)
     },
   },
+  {
+    version: 10,
+    description: 'Rules that match any condition (rules.match_any)',
+    seed(db) {
+      db.exec(`
+        INSERT INTO users (id, username, display_name, password_hash, is_admin, status)
+          VALUES ('u1', 'admin', 'Admin', '$argon2id$stub', 1, 'active');
+        INSERT INTO spaces (id, name, type, currency) VALUES ('s1', 'Home', 'personal', 'USD');
+        INSERT INTO rules (id, space_id, name, priority, enabled, conditions, actions, created_by)
+          VALUES ('r1', 's1', 'Market', 10, 1,
+                  '[{"type":"account","accountId":"acc1"}]', '[{"type":"mark_reimbursable"}]', 'u1');
+      `)
+    },
+    verify(db) {
+      const r = one<{ name: string; conditions: string; match_any: number }>(
+        db,
+        "SELECT name, conditions, match_any FROM rules WHERE id = 'r1'",
+      )
+      // A rule made before the upgrade still needs all of its conditions.
+      if (r.name !== 'Market' || !r.conditions.includes('acc1') || r.match_any !== 0)
+        throw new Error('rule changed')
+    },
+  },
 ]

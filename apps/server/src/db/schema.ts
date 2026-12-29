@@ -158,7 +158,9 @@ export const rules = sqliteTable(
     /** Lower runs first. */
     priority: integer('priority').notNull().default(100),
     enabled: integer('enabled', { mode: 'boolean' }).notNull().default(true),
-    /** JSON array of conditions, all of which must match. See packages/shared/src/rules.ts. */
+    /** Any one condition is enough, instead of all of them. */
+    matchAny: integer('match_any', { mode: 'boolean' }).notNull().default(false),
+    /** JSON array of conditions. See packages/shared/src/rules.ts for how they combine. */
     conditions: text('conditions', { mode: 'json' }).notNull(),
     /** JSON array of actions. */
     actions: text('actions', { mode: 'json' }).notNull(),
