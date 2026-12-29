@@ -16,6 +16,7 @@ export type BackupErrorCode =
   | 'restore_pending'
   | 'folder_not_available'
   | 'folder_marker_missing'
+  | 'backup_not_found'
   | 'destination_required'
   | 'not_enough_space'
   | 'too_large'

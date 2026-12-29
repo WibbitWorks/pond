@@ -77,6 +77,8 @@ const ROUTES = [
   ['put', '/api/backups/settings'],
   ['post', '/api/backups/run'],
   ['get', '/api/backups/download/abc'],
+  ['get', '/api/backups/restore/folder'],
+  ['post', '/api/backups/restore/from-folder'],
   ['post', '/api/backups/restore/upload'],
   ['post', '/api/backups/restore/check'],
   ['post', '/api/backups/restore/confirm'],
@@ -542,6 +544,101 @@ describe('restore from Settings', () => {
     ).rejects.toMatchObject({ code: 'too_large' })
     w.env.ctx.restores['d'].freeBytes = async () => 1000
     expect((await send(w, Buffer.alloc(100))).body.error).toBe('not_enough_space')
+  })
+})
+
+describe('restore from the backup folder', () => {
+  const pick = (w: Awaited<ReturnType<typeof world>>, filename: string) =>
+    w.admin.client.post('/api/backups/restore/from-folder', { filename })
+
+  /**
+   * Function: GET /restore/folder
+   * Inputs:   a folder with two Pond-named backups, one renamed copy, a hidden file, a text file,
+   *           a sub-folder and a link to a backup elsewhere
+   * Expected: only the three ordinary .pond files, the named ones dated from their names and
+   *           newest first, each with its size
+   */
+  it('lists only ordinary backup files, newest first', async () => {
+    const w = await world()
+    const at = (name: string) => path.join(w.folder, name)
+    await fs.writeFile(at('pond-backup-aaaaaaaaaaaa-20260101-020000Z.pond'), 'old')
+    await fs.writeFile(at('pond-backup-bbbbbbbbbbbb-20260301-020000Z.pond'), 'newer')
+    await fs.writeFile(at('copy.pond'), 'copy')
+    await fs.utimes(at('copy.pond'), new Date('2025-06-01'), new Date('2025-06-01'))
+    await fs.writeFile(at('.hidden.pond'), 'x')
+    await fs.writeFile(at('notes.txt'), 'x')
+    await fs.mkdir(at('folder.pond'))
+    await fs.symlink(w.env.paths.keyPath, at('link.pond'))
+    const { backups } = (await w.admin.client.get('/api/backups/restore/folder')).body
+    expect(backups).toEqual([
+      {
+        filename: 'pond-backup-bbbbbbbbbbbb-20260301-020000Z.pond',
+        madeAt: '2026-03-01T02:00:00.000Z',
+        bytes: 5,
+      },
+      {
+        filename: 'pond-backup-aaaaaaaaaaaa-20260101-020000Z.pond',
+        madeAt: '2026-01-01T02:00:00.000Z',
+        bytes: 3,
+      },
+      { filename: 'copy.pond', madeAt: '2025-06-01T00:00:00.000Z', bytes: 4 },
+    ])
+  })
+
+  /**
+   * Function: POST /restore/from-folder, then /restore/check
+   * Inputs:   a good backup in the folder, picked by name and checked with its passphrase
+   * Expected: the summary of its contents, and the file in the folder is left where it was
+   */
+  it('checks a listed backup like an uploaded one and leaves the file alone', async () => {
+    const w = await world()
+    const key = randomBytes(32)
+    const bytes = await makeBackup({ key, db: { secrets: [createCrypto(key).encrypt('totp')] } })
+    await fs.writeFile(path.join(w.folder, 'good.pond'), bytes)
+    const picked = await pick(w, 'good.pond')
+    expect(picked.status).toBe(201)
+    const checked = await w.admin.client.post('/api/backups/restore/check', {
+      uploadId: picked.body.uploadId,
+      passphrase: BACKUP_PASSPHRASE,
+    })
+    expect(checked.body.summary.counts).toMatchObject({ transactions: 40 })
+    expect(await fs.readFile(path.join(w.folder, 'good.pond'))).toEqual(bytes)
+  })
+
+  /**
+   * Function: POST /restore/from-folder
+   * Inputs:   a path out of the folder, a full path to the master key, a link to it, a file that
+   *           isn't there, a hidden file
+   * Expected: "backup_not_found" (404) every time, and nothing is copied
+   */
+  it('opens nothing that is not in the list', async () => {
+    const w = await world()
+    await fs.symlink(w.env.paths.keyPath, path.join(w.folder, 'link.pond'))
+    await fs.writeFile(path.join(w.folder, '.hidden.pond'), 'x')
+    const names = [
+      `../${path.basename(w.env.paths.dataDir)}/keys/master.key`,
+      w.env.paths.keyPath,
+      'link.pond',
+      'missing.pond',
+      '.hidden.pond',
+    ]
+    for (const name of names) {
+      const r = await pick(w, name)
+      expect(r.status, name).toBe(404)
+      expect(r.body.error, name).toBe('backup_not_found')
+    }
+    expect(await exists(path.join(w.env.paths.restoreDir, 'upload'))).toBe(false)
+  })
+
+  /**
+   * Function: GET /api/setup/restore/folder
+   * Inputs:   the first-run routes on a new install
+   * Expected: there is no list and no way to pick a file (404)
+   */
+  it('is not offered on a brand-new install', async () => {
+    const env = makeEnv({})
+    const client = new Client(env.app)
+    expect((await client.get('/api/setup/restore/folder')).status).toBe(404)
   })
 })
 

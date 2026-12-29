@@ -17,6 +17,7 @@ const STATUS: Record<BackupErrorCode, number> = {
   restore_pending: 409,
   folder_not_available: 409,
   folder_marker_missing: 409,
+  backup_not_found: 404,
   destination_required: 400,
   not_enough_space: 507,
   too_large: 413,
@@ -172,6 +173,28 @@ export function backupsRouter(ctx: AppContext): Router {
     }),
   )
 
+  // Signed in only: on a new Pond a list would tell anyone on the network what backups exist.
+  r.get(
+    '/restore/folder',
+    handle(async (_req, res) => {
+      res.json({ backups: await ctx.backups.listFolder() })
+    }),
+  )
+  r.post(
+    '/restore/from-folder',
+    reauth,
+    validateBody(z.object({ filename: z.string().min(1).max(255) })),
+    handle(async (req, res) => {
+      const { filename } = req.body as { filename: string }
+      const { stream, bytes } = await ctx.backups.openFromFolder(filename)
+      try {
+        // Copied like an upload, so the checks and the restore don't depend on the drive.
+        res.status(201).json(await ctx.restores.receive(stream, bytes))
+      } finally {
+        stream.destroy()
+      }
+    }),
+  )
   r.post('/restore/upload', reauth, steps.upload)
   r.post('/restore/check', reauth, ...steps.check())
   r.post('/restore/confirm', reauth, ...steps.confirm((req) => req.auth!.user.username))

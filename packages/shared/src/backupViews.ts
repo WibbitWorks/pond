@@ -36,6 +36,13 @@ export interface BackupView {
   warnings: BackupWarning[]
 }
 
+/** A backup sitting in the backup folder, offered for restore. */
+export interface FolderBackup {
+  filename: string
+  madeAt: string
+  bytes: number
+}
+
 export interface RestoreSummary {
   createdAt: string
   pondVersion: string
