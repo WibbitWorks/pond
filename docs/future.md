@@ -80,9 +80,6 @@ Noticed in the Pi trial: trusting the certificate on a phone means copying a fil
 ## Fill in the time zone for the person installing
 `America/Chicago` mistyped as `American/Chicago` now stops Pond with one plain line in the log, but it still restarts over and over until fixed. The install guide could fill `POND_TIMEZONE` from `timedatectl show -p Timezone --value` instead of having it typed, and `docker compose config -q` can't catch it.
 
-## Backups in their own area
-Noticed in the Pi trial: give backups their own place in the sidebar instead of a section inside Settings. Making, checking and restoring backups is something a person returns to, and its warnings would be easier to find.
-
 ## Pick the account when splitting into another Space
 Noticed by the owner: an Anthropic subscription is paid from a personal account, and a rule moves it to the business Space because it's really a business expense. The payment correctly stays on the personal account where the money left, but the business side has no account to belong to. When part of a transaction goes to another Space, let the person pick which account in that Space it is added to (and let a rule do the same). Check first how the business side should read in reports, so the same money isn't counted twice. This note was written from a short description, so confirm what the business Space should show before building it.
 

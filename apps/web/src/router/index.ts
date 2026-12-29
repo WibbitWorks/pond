@@ -7,6 +7,8 @@ declare module 'vue-router' {
     layout?: 'auth'
     /** Reachable without a session. */
     public?: boolean
+    /** For administrators; anyone else is sent to the Dashboard. */
+    admin?: boolean
   }
 }
 
@@ -28,6 +30,13 @@ export const coreNav = [
   },
   { path: '/rules', name: 'rules', title: 'Rules', icon: 'mdi-filter-cog-outline' },
   { path: '/reports', name: 'reports', title: 'Reports', icon: 'mdi-chart-box-outline' },
+  {
+    path: '/backups',
+    name: 'backups',
+    title: 'Backups',
+    icon: 'mdi-backup-restore',
+    admin: true,
+  },
   { path: '/settings', name: 'settings', title: 'Settings', icon: 'mdi-cog-outline' },
 ] as const
 
@@ -52,6 +61,12 @@ const router = createRouter({
       path: '/p/:padId/:pagePath(.*)*',
       name: 'pad-page',
       component: () => import('../views/PadPageView.vue'),
+    },
+    {
+      path: '/backups',
+      name: 'backups',
+      component: () => import('../views/BackupsView.vue'),
+      meta: { admin: true },
     },
     { path: '/settings', name: 'settings', component: () => import('../views/SettingsView.vue') },
     {
@@ -95,6 +110,8 @@ router.beforeEach(async (to) => {
   // Signed in: keep admins on the enrollment page until TOTP is confirmed.
   if (auth.enrollmentRequired && to.name !== 'enroll-totp') return { name: 'enroll-totp' }
   if (to.name === 'login' || to.name === 'setup') return { name: 'dashboard' }
+  // The server refuses these to anyone else anyway.
+  if (to.meta.admin && !auth.user?.isAdmin) return { name: 'dashboard' }
   return true
 })
 

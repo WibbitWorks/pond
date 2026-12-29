@@ -22,7 +22,7 @@ files/             uploaded files (e.g. Business documents), still encrypted wit
 
 ## Triggers
 
-- **On demand:** Settings → Backups (password re-check).
+- **On demand:** the Backups page, in the sidebar for administrators (password re-check).
 - **Scheduled:** daily or weekly at a chosen time, to the backup folder. If the schedule is on and the folder is off, admins are warned until one of them changes. Defaults: daily at 02:00, keep 14. A run missed while Pond was off happens once, after it starts.
 - For each destination, admins see a warning when its last scheduled backup failed, or its newest good one is older than 3 days (10 for weekly).
 

@@ -6,7 +6,7 @@ import { useAction } from '../../composables/useAction'
 import { useReauthRetry } from '../../composables/withReauth'
 import { when } from './backupText'
 
-/** Upload, check, confirm. Used in Settings and on a brand-new install's first screen. */
+/** Upload, check, confirm. Used on the Backups page and on a brand-new install's first screen. */
 const props = withDefaults(defineProps<{ firstRun?: boolean; pollMs?: number }>(), {
   firstRun: false,
   pollMs: 2000,

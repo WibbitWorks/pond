@@ -23,7 +23,7 @@ watch(() => route.path, load)
 <template>
   <v-alert v-if="backupWarnings.length" type="warning" class="mb-4">
     <div v-for="w in backupWarnings" :key="w.kind">{{ warningText(w) }}</div>
-    <router-link v-if="route.name !== 'settings'" to="/settings" class="banner-link">
+    <router-link v-if="route.name !== 'backups'" to="/backups" class="banner-link">
       Check backups
     </router-link>
   </v-alert>

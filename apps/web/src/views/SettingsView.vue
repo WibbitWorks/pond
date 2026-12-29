@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted } from 'vue'
 import ActivityLogPanel from '../components/audit/ActivityLogPanel.vue'
-import BackupsPanel from '../components/backups/BackupsPanel.vue'
 import SimpleFinPanel from '../components/connections/SimpleFinPanel.vue'
 import PadsAdminPanel from '../components/pads/PadsAdminPanel.vue'
 import PadsSpacePanel from '../components/pads/PadsSpacePanel.vue'
@@ -34,9 +33,6 @@ onMounted(async () => {
 
     <v-divider class="my-6" />
     <PadsAdminPanel />
-
-    <v-divider class="my-6" />
-    <BackupsPanel />
 
     <v-divider class="my-6" />
     <ActivityLogPanel />
