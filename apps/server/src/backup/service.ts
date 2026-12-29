@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import type { Schedule } from '@pond/sdk'
-import type { BackupSchedule, BackupView, BackupWarning } from '@pond/shared'
+import type { BackupSchedule, BackupView, BackupWarning, FolderBackup } from '@pond/shared'
 import { recordAudit } from '../audit.js'
 import { checkPasswordStrength } from '../auth/password.js'
 import type { Crypto } from '../crypto/index.js'
@@ -11,6 +11,7 @@ import { isDue } from '../lilypads/schedule.js'
 import type { Repos } from '../repos/types.js'
 import { createBackupFile } from './create.js'
 import { BackupError } from './errors.js'
+import { listFolderBackups, openFolderBackup } from './folder.js'
 import type { GatedFileStore } from './fileGate.js'
 import type { BackupLock } from './lock.js'
 import type { BackupPaths } from './paths.js'
@@ -112,6 +113,15 @@ export class BackupService {
       restorePending: this.d.lock.restorePending,
       warnings: this.warnings(),
     }
+  }
+
+  /** What can be restored from the backup folder. */
+  listFolder(): Promise<FolderBackup[]> {
+    return listFolderBackups(this.d.paths.folderDir)
+  }
+
+  openFromFolder(filename: string) {
+    return openFolderBackup(this.d.paths.folderDir, filename)
   }
 
   /**

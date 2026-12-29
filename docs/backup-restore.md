@@ -23,6 +23,7 @@ files/             uploaded files (e.g. Business documents), still encrypted wit
 ## Triggers
 
 - **On demand:** the Backups page, in the sidebar for administrators (password re-check).
+- **Restoring:** upload a backup file or, signed in, pick one from the backup folder. The list shows its `.pond` files, newest first, whichever Pond made them. A picked file is copied and then checked like an upload, with the same passphrase, size limit and confirmation. The first-run screen only takes an upload.
 - **Scheduled:** daily or weekly at a chosen time, to the backup folder. If the schedule is on and the folder is off, admins are warned until one of them changes. Defaults: daily at 02:00, keep 14. A run missed while Pond was off happens once, after it starts.
 - For each destination, admins see a warning when its last scheduled backup failed, or its newest good one is older than 3 days (10 for weekly).
 

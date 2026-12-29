@@ -71,9 +71,6 @@ An account an administrator creates keeps the administrator's password until the
 ## A simpler way to back up off-site
 Online backups through rclone were removed because setting them up asked too much of a home user (`simple-setup-design.md`). What's lost is automatic off-site backup. Only worth revisiting if someone can turn it on without a terminal or a pasted setup. Not planned.
 
-## Restore from a backup already in the backup folder
-Today restore only takes an uploaded file (`backup-restore.md`), even when the backup sits on the drive plugged into Pond. Someone has to copy it to their computer first, and a drive formatted as ext4 can't be read by most Macs or Windows computers. Wanted (noticed in the Pi trial): on the Restore card, also offer a list of the backups in the backup folder, newest first. It needs the same checks, passphrase and password re-check as an upload, and must accept only files Pond lists there, never a typed path. The first-run screen needs its own decision, since it works with no account and a list would show anyone on the network what backups exist.
-
 ## Get the certificate from Pond itself
 Noticed in the Pi trial: trusting the certificate on a phone means copying a file off the Pi with `scp` and sending it on, which a household member won't do. Offer the public certificate as a download from Pond's address, with the steps for that device. Care needed: the download happens before the device trusts Pond, so someone on the network could swap the file; show how to compare its fingerprint with the Pi's. Serve only the public certificate, never the folder that holds its private key.
 

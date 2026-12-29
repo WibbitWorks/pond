@@ -396,7 +396,7 @@ Pond accepts backup files up to 2 GB. A backup made by a newer Pond is refused: 
 
 ### Restore on a Pond that's still working
 
-On the **Backups** page, under **Restore**, select **Restore from a backup**. **This replaces everything in Pond.** Pond keeps a safety copy of what it had.
+On the **Backups** page, under **Restore**, select **Restore from a backup**. Pick a backup from your backup folder in the list, or choose a file from your computer. Enter the passphrase it was made with. **This replaces everything in Pond.** Pond keeps a safety copy of what it had.
 
 ## Erase Pond and start over
 

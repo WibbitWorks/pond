@@ -1,7 +1,7 @@
 import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { VCheckbox, VFileInput, VForm } from 'vuetify/components'
+import { VCheckbox, VFileInput, VForm, VSelect } from 'vuetify/components'
 import { ApiError } from '../../api'
 import { mountWithVuetify } from '../../testing/mountWithVuetify'
 import RestoreSteps from './RestoreSteps.vue'
@@ -73,6 +73,44 @@ describe('<RestoreSteps first-run />', () => {
       },
     ])
     expect(wrapper.text()).toContain('Pond is restarting')
+    wrapper.unmount()
+  })
+})
+
+describe('<RestoreSteps /> on the Backups page', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    apiMock.mockReset()
+    uploadMock.mockReset()
+  })
+
+  /**
+   * Function: RestoreSteps with backups in the backup folder
+   * Inputs:   a folder holding one backup; it is picked, a passphrase typed and checked
+   * Expected: nothing is uploaded; the file is asked for by name, then checked
+   */
+  it('restores a backup picked from the folder', async () => {
+    apiMock.mockImplementation(async (path: string) => {
+      if (path.endsWith('/folder'))
+        return {
+          backups: [{ filename: 'a.pond', madeAt: '2026-01-01T02:00:00.000Z', bytes: 2048 }],
+        }
+      return path.endsWith('/from-folder') ? { uploadId: 'up2' } : { summary }
+    })
+    const wrapper = mountWithVuetify(RestoreSteps, { props: { pollMs: 60_000 } })
+    await flushPromises()
+    const select = wrapper.findComponent(VSelect)
+    expect(select.props('items')).toMatchObject([{ value: 'a.pond' }])
+    select.vm.$emit('update:modelValue', 'a.pond')
+    await wrapper.find('input[type="password"]').setValue('a passphrase')
+    await wrapper.findComponent(VForm).trigger('submit')
+    await flushPromises()
+    expect(uploadMock).not.toHaveBeenCalled()
+    expect(apiMock.mock.calls[1]).toEqual([
+      '/api/backups/restore/from-folder',
+      { method: 'POST', body: { filename: 'a.pond' } },
+    ])
+    expect(wrapper.text()).toContain('Transactions: 500')
     wrapper.unmount()
   })
 })

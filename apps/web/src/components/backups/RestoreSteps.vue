@@ -1,12 +1,15 @@
 <script setup lang="ts">
-import type { RestoreSummary } from '@pond/shared'
-import { onBeforeUnmount, ref } from 'vue'
+import type { FolderBackup, RestoreSummary } from '@pond/shared'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { api, apiUpload } from '../../api'
 import { useAction } from '../../composables/useAction'
 import { useReauthRetry } from '../../composables/withReauth'
 import { when } from './backupText'
 
-/** Upload, check, confirm. Used on the Backups page and on a brand-new install's first screen. */
+/**
+ * Choose, check, confirm. Used on the Backups page and on a brand-new install's first screen. The
+ * backup is uploaded from this computer or, on the Backups page, picked from the backup folder.
+ */
 const props = withDefaults(defineProps<{ firstRun?: boolean; pollMs?: number }>(), {
   firstRun: false,
   pollMs: 2000,
@@ -15,6 +18,8 @@ const props = withDefaults(defineProps<{ firstRun?: boolean; pollMs?: number }>(
 const withReauth = useReauthRetry()
 const { busy, error, run } = useAction()
 const file = ref<File | null>(null)
+const onDrive = ref<FolderBackup[]>([])
+const picked = ref<string | null>(null)
 const passphrase = ref('')
 const uploadId = ref('')
 const summary = ref<RestoreSummary | null>(null)
@@ -26,6 +31,32 @@ const base = () => (props.firstRun ? '/api/setup/restore' : '/api/backups/restor
 const post = <T,>(step: string, body: object) =>
   api<T>(`${base()}/${step}`, { method: 'POST', body })
 
+onMounted(async () => {
+  if (props.firstRun) return
+  try {
+    onDrive.value = (await api<{ backups: FolderBackup[] }>('/api/backups/restore/folder')).backups
+  } catch {
+    // Uploading still works without the list.
+  }
+})
+const size = (bytes: number) =>
+  bytes < 1024 * 1024 ? `${Math.ceil(bytes / 1024)} KB` : `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+const choices = () =>
+  onDrive.value.map((b) => ({
+    title: `${when(b.madeAt)} · ${size(b.bytes)}`,
+    value: b.filename,
+  }))
+
+/** One source at a time: choosing from one clears the other. */
+function chooseFromDrive(name: string | null) {
+  if (name) file.value = null
+  chooseAgain()
+}
+function chooseFile(chosen: File | File[] | null) {
+  if (chosen) picked.value = null
+  chooseAgain()
+}
+
 function chooseAgain() {
   uploadId.value = ''
   summary.value = null
@@ -34,12 +65,15 @@ function chooseAgain() {
 
 async function check() {
   const chosen = file.value
-  if (!chosen) return
+  const name = picked.value
+  if (!chosen && !name) return
   const result = await run(() =>
     withReauth(async () => {
       // A wrong passphrase doesn't mean uploading the file again.
       uploadId.value ||= (
-        await apiUpload<{ uploadId: string }>(`${base()}/upload`, chosen)
+        chosen
+          ? await apiUpload<{ uploadId: string }>(`${base()}/upload`, chosen)
+          : await post<{ uploadId: string }>('from-folder', { filename: name })
       ).uploadId
       return post<{ summary: RestoreSummary }>('check', {
         uploadId: uploadId.value,
@@ -101,11 +135,22 @@ function waitForRestart(tries = 0) {
 
   <v-form v-else-if="!summary" @submit.prevent="check">
     <v-alert v-if="error" type="error" density="compact" class="mb-3">{{ error }}</v-alert>
+    <v-select
+      v-if="onDrive.length"
+      v-model="picked"
+      :items="choices()"
+      label="Backup in the backup folder"
+      :hint="picked ?? ''"
+      persistent-hint
+      clearable
+      class="mb-2"
+      @update:model-value="chooseFromDrive"
+    />
     <v-file-input
       v-model="file"
-      label="Backup file"
+      :label="onDrive.length ? 'Or a backup file from this computer' : 'Backup file'"
       accept=".pond"
-      @update:model-value="chooseAgain"
+      @update:model-value="chooseFile"
     />
     <v-text-field
       v-model="passphrase"
@@ -113,11 +158,16 @@ function waitForRestart(tries = 0) {
       type="password"
       autocomplete="off"
     />
-    <v-btn type="submit" color="primary" :loading="busy" :disabled="!file || !passphrase"
+    <v-btn
+      type="submit"
+      color="primary"
+      :loading="busy"
+      :disabled="(!file && !picked) || !passphrase"
       >Check this backup</v-btn
     >
     <p v-if="busy" class="text-caption mt-2">
-      Uploading and checking. A large backup can take a few minutes.
+      {{ picked ? 'Copying and checking' : 'Uploading and checking' }}. A large backup can take a
+      few minutes.
     </p>
   </v-form>
 
