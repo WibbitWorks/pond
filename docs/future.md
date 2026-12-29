@@ -4,6 +4,8 @@ A parking lot so good ideas aren't lost and v1 stays small ("Anything complicate
 
 ## Bills (a LilyPad, v2)
 
+A first design is in `bills-design.md`. The notes below are where it started.
+
 Wanted: it would help managing real finances, and the owner has more ideas for it than fit in v1. Kept out of the Personal Finance pad so that pad stays simple, and because it deserves its own design. It fits the plugin model well as its own LilyPad.
 
 Starting point (to be extended with the owner's ideas):
