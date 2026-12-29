@@ -13,6 +13,7 @@ import {
 } from '@pond/shared'
 import type { AppContext } from '../context.js'
 import { sendError, validateBody } from '../http.js'
+import { recordAudit } from '../audit.js'
 import * as ledger from '../ledger/service.js'
 import type { createSpaceRouter } from '../middleware/spaceRouter.js'
 import { domainHandler } from './handler.js'
@@ -70,6 +71,28 @@ export function registerLedgerRoutes(
       res.json({
         account: ledger.updateAccount(deps, space(req), param(req, 'accountId'), req.body),
       })
+    }),
+  )
+
+  sp.delete(
+    '/accounts/:accountId',
+    'editor',
+    run((req, res) => {
+      const accountId = param(req, 'accountId')
+      ledger.deleteAccount(deps, space(req), accountId)
+      recordAudit(
+        ctx.repos.audit,
+        {
+          actorId: actor(req).id,
+          action: 'account.deleted',
+          targetType: 'account',
+          targetId: accountId,
+          spaceId: space(req),
+        },
+        ctx.now(),
+        ctx.newId,
+      )
+      res.json({ ok: true })
     }),
   )
 

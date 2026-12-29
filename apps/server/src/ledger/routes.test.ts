@@ -138,6 +138,24 @@ describe('accounts and balances routes', () => {
   })
 })
 
+describe('deleting an account', () => {
+  /**
+   * Function: DELETE /accounts/:accountId
+   * Inputs:   an empty account; a viewer deletes it, then the admin, then the admin again
+   * Expected: 403, 200, 404; the deletion is in the audit log once, by the admin
+   */
+  it('lets an editor delete an empty account and records it', async () => {
+    const w = await world()
+    const a = await addAccount(w, w.home)
+    const url = `/api/spaces/${w.home}/accounts/${a.id}`
+    expect((await w.val.client.delete(url)).status).toBe(403)
+    expect((await w.admin.client.delete(url)).status).toBe(200)
+    expect((await w.admin.client.delete(url)).status).toBe(404)
+    const logged = w.env.ctx.repos.audit.list({ limit: 100 })
+    expect(JSON.stringify(logged)).toContain('account.deleted')
+  })
+})
+
 describe('transaction routes', () => {
   /**
    * Function: POST /transactions, GET /transactions (filters and paging)

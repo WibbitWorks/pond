@@ -53,6 +53,7 @@ export function createFakeRepos(now: () => Date = () => new Date(), schemaVersio
   let padIdCounter = 0
   const padStore = createMemoryPadStore({ newId: () => `pad-row-${++padIdCounter}`, now })
   const accounts = new Map<string, AccountRecord>()
+  const deletedAccounts = new Set<string>()
   const balances = new Map<string, BalanceSnapshotRecord>()
   const categories = new Map<string, CategoryRecord>()
   const txns = new Map<string, TransactionRecord>()
@@ -194,11 +195,18 @@ export function createFakeRepos(now: () => Date = () => new Date(), schemaVersio
 
     spaces: {
       contents: (spaceId) => ({
-        accounts: [...accounts.values()].filter((a) => a.primarySpaceId === spaceId).length,
+        accounts: [...accounts.values()].filter(
+          (a) => a.primarySpaceId === spaceId && !deletedAccounts.has(a.id),
+        ).length,
         splits: [...splitRows.values()].filter((s) => s.spaceId === spaceId).length,
         appRows: padStore.countSpaceRows(spaceId),
       }),
       delete(spaceId) {
+        for (const a of [...accounts.values()]) {
+          if (a.primarySpaceId !== spaceId || !deletedAccounts.has(a.id)) continue
+          for (const b of [...balances.values()]) if (b.accountId === a.id) balances.delete(b.id)
+          accounts.delete(a.id)
+        }
         // The real database refuses (foreign keys) to remove a Space something still points at.
         if (
           [...accounts.values()].some((a) => a.primarySpaceId === spaceId) ||
@@ -354,11 +362,14 @@ export function createFakeRepos(now: () => Date = () => new Date(), schemaVersio
           archivedAt: null,
         })
       },
-      findById: (id) => accounts.get(id),
+      findById: (id) => (deletedAccounts.has(id) ? undefined : accounts.get(id)),
       listForSpace: (spaceId, opts) =>
         [...accounts.values()]
           .filter(
-            (a) => a.primarySpaceId === spaceId && (opts?.includeArchived || a.archivedAt === null),
+            (a) =>
+              a.primarySpaceId === spaceId &&
+              !deletedAccounts.has(a.id) &&
+              (opts?.includeArchived || a.archivedAt === null),
           )
           .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id)),
       update(id, patch) {
@@ -371,6 +382,8 @@ export function createFakeRepos(now: () => Date = () => new Date(), schemaVersio
         for (const b of [...balances.values()]) if (b.accountId === id) balances.delete(b.id)
         accounts.delete(id)
       },
+      hasTransactions: (id) => [...txns.values()].some((t) => t.accountId === id),
+      softDelete: (id) => void deletedAccounts.add(id),
       findByExternal: (connectionId, externalId) =>
         [...accounts.values()].find(
           (a) => a.connectionId === connectionId && a.externalId === externalId,

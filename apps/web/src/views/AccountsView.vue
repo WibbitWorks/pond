@@ -37,6 +37,13 @@ const recordBalance = (a: AccountView) => {
   balanceFor.value = a
   balanceOpen.value = true
 }
+const deleting = ref<AccountView | null>(null)
+async function remove() {
+  const a = deleting.value!
+  deleting.value = null
+  await run(() => space.del(`/accounts/${a.id}`))
+  await load()
+}
 async function archive(a: AccountView) {
   await run(() => space.patch(`/accounts/${a.id}`, { archived: !a.archived }))
   await load()
@@ -111,6 +118,9 @@ async function archive(a: AccountView) {
             <v-btn variant="text" size="small" @click="recordBalance(a)">Record balance</v-btn>
             <v-btn variant="text" size="small" @click="edit(a)">Edit</v-btn>
             <v-spacer />
+            <v-btn v-if="a.canDelete" variant="text" size="small" @click="deleting = a"
+              >Delete</v-btn
+            >
             <v-btn variant="text" size="small" @click="archive(a)">{{
               a.archived ? 'Restore' : 'Archive'
             }}</v-btn>
@@ -119,6 +129,26 @@ async function archive(a: AccountView) {
       </v-card>
     </v-col>
   </v-row>
+
+  <v-dialog :model-value="deleting !== null" :max-width="480" @update:model-value="deleting = null">
+    <v-card v-if="deleting">
+      <v-card-title class="pt-4 text-wrap"
+        >Delete {{ deleting.nickname || deleting.name }}?</v-card-title
+      >
+      <v-card-text>
+        <p>It has no transactions. This can’t be undone.</p>
+        <p v-if="deleting.balanceCents !== null" class="mt-3">
+          The balances recorded on it will no longer count in net worth, past months included. To
+          keep them, archive it instead.
+        </p>
+      </v-card-text>
+      <v-card-actions class="px-6 pb-4">
+        <v-spacer />
+        <v-btn variant="text" @click="deleting = null">Cancel</v-btn>
+        <v-btn color="error" variant="flat" @click="remove">Delete account</v-btn>
+      </v-card-actions>
+    </v-card>
+  </v-dialog>
 
   <AccountDialog v-model="accountOpen" :account="editing" @saved="load" />
   <BalanceDialog v-model="balanceOpen" :account="balanceFor" @saved="load" />

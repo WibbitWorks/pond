@@ -116,7 +116,15 @@ function translate<T>(fn: () => T): T {
 
 export type { AccountView }
 
-const accountView = (a: AccountRecord, latest?: BalanceSnapshotRecord): AccountView => ({
+/** A bank's account would only come back at the next sync, and history is never deleted. */
+const isDeletable = (repos: Repos, a: AccountRecord) =>
+  a.connectionId === null && !repos.accounts.hasTransactions(a.id)
+
+const accountView = (
+  repos: Repos,
+  a: AccountRecord,
+  latest?: BalanceSnapshotRecord,
+): AccountView => ({
   id: a.id,
   name: a.name,
   nickname: a.nickname,
@@ -128,6 +136,7 @@ const accountView = (a: AccountRecord, latest?: BalanceSnapshotRecord): AccountV
   hidden: a.hidden,
   lastFour: a.lastFour,
   archived: a.archivedAt !== null,
+  canDelete: isDeletable(repos, a),
   balanceCents: latest?.balanceCents ?? null,
   balanceDate: latest?.date ?? null,
 })
@@ -143,12 +152,12 @@ export function listAccounts(d: Deps, spaceId: string, includeArchived = false):
   const latest = new Map(
     d.repos.balances.latestForAccounts(list.map((a) => a.id)).map((b) => [b.accountId, b]),
   )
-  return list.map((a) => accountView(a, latest.get(a.id)))
+  return list.map((a) => accountView(d.repos, a, latest.get(a.id)))
 }
 
 export function getAccount(d: Deps, spaceId: string, accountId: string): AccountView {
   const a = accountInSpace(d.repos, spaceId, accountId)
-  return accountView(a, d.repos.balances.latestForAccounts([a.id])[0])
+  return accountView(d.repos, a, d.repos.balances.latestForAccounts([a.id])[0])
 }
 
 export function createAccount(d: Deps, spaceId: string, input: CreateAccountInput): AccountView {
@@ -195,6 +204,25 @@ export function updateAccount(
     ...(archived === undefined ? {} : { archivedAt: archived ? d.now().toISOString() : null }),
   })
   return getAccount(d, spaceId, accountId)
+}
+
+/**
+ * Deletes an account that was made by hand and never got a transaction. Balances recorded on it
+ * stop counting, past months included. A rule naming it has to be changed first: dropping the
+ * account from the rule could widen it to every account.
+ */
+export function deleteAccount(d: Deps, spaceId: string, accountId: string): void {
+  d.repos.transaction(() => {
+    const a = accountInSpace(d.repos, spaceId, accountId)
+    if (a.connectionId !== null) throw new LedgerError(409, 'account_from_bank')
+    if (d.repos.accounts.hasTransactions(a.id))
+      throw new LedgerError(409, 'account_has_transactions')
+    const named = d.repos.rules
+      .listForSpace(spaceId)
+      .some((r) => r.conditions.some((c) => c.type === 'account' && c.accountId === a.id))
+    if (named) throw new LedgerError(409, 'account_used_by_rule')
+    d.repos.accounts.softDelete(a.id, d.now().toISOString())
+  })
 }
 
 /** Manual accounts have no bank feed, so balances are recorded by hand, one per day. */

@@ -77,6 +77,8 @@ export interface AccountView {
   hidden: boolean
   lastFour: string | null
   archived: boolean
+  /** Made by hand with no transactions, so it can be deleted rather than only archived. */
+  canDelete?: boolean
   balanceCents: number | null
   balanceDate: string | null
 }

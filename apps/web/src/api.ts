@@ -119,6 +119,11 @@ const MESSAGES: Record<string, string> = {
   already_member: "They're already in this Space.",
   space_archived:
     'Part of this belongs to an archived Space, so it can’t be changed. Restore the Space first.',
+  account_from_bank:
+    'This account comes from your bank, so it can’t be deleted. Archive it instead.',
+  account_has_transactions:
+    'This account has transactions, so it can’t be deleted. Archive it instead.',
+  account_used_by_rule: 'A rule names this account. Change or delete that rule first.',
   space_not_empty: 'This Space has records in it, so it can’t be deleted. Archive it instead.',
   reauth_required: 'Enter your password to see this.',
   request_too_large: 'That is too big to send.',
