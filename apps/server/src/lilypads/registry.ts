@@ -1,3 +1,4 @@
+import { padModule as billsPad } from '@pond/lilypad-bills'
 import { padModule as businessPad } from '@pond/lilypad-business'
 import { padModule as personalPad } from '@pond/lilypad-personal'
 import { padModule as templatePad } from '@pond/lilypad-template'
@@ -11,6 +12,6 @@ import type { PadSource } from './host.js'
  *
  * The template pad is marked `devOnly`, so the host offers it only when POND_DEV_PADS=true.
  */
-const officialPads: PadModule[] = [businessPad, personalPad, templatePad]
+const officialPads: PadModule[] = [billsPad, businessPad, personalPad, templatePad]
 
 export const registrySource: PadSource = { list: () => officialPads }

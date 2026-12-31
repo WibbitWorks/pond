@@ -53,6 +53,7 @@ packages/sdk       LilyPad SDK (MIT licensed): definePad, ctx types, UI helpers
 lilypads/template  Example/template LilyPad (notes), dev-only, MIT
 lilypads/personal  Personal Finance LilyPad (official)
 lilypads/business  Business Manager LilyPad (official, ported from business_manager)
+lilypads/bills     Bills LilyPad (official)
 docs/              The spec
 deploy/            Dockerfile, compose file, Caddyfile
 ```

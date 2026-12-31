@@ -58,6 +58,11 @@ export const ACTIONS: Record<string, string> = {
 
 /** What the apps that come with Pond record, after `lilypad.<app>.` */
 export const APP_ACTIONS: Record<string, string> = {
+  'bill.created': 'Added a bill',
+  'bill.changed': 'Changed a bill',
+  'bill.deleted': 'Deleted a bill',
+  'bill.paid': 'Marked a bill as paid',
+  'bill.unpaid': 'Undid a paid bill',
   'budget.changed': 'Changed a budget',
   'goal.created': 'Created a savings goal',
   'goal.deleted': 'Deleted a savings goal',

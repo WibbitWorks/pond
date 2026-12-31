@@ -19,10 +19,13 @@
 - "Update available" notice + one documented update command
 - WibbitWorks brand theme and logo
 
+## Added after 1.0
+
+- Bills LilyPad, built in steps (`bills-design.md`)
+
 ## Later (do not build in v1)
 
 - AI Assistant: per-account auto-categorizing, savings and growth insights (user's own API key)
-- Bills LilyPad: recurring-charge detection, upcoming bills, subscriptions (notes in `future.md`)
 - Reimbursables tracking (the data fields exist; no screens in v1)
 - Investments LilyPad (holdings); brokerage balances still sync and count toward net worth in v1
 - PDF statement import

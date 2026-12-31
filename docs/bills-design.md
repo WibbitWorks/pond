@@ -1,6 +1,6 @@
 # Bills LilyPad: design
 
-Status: **agreed** (2026-12-29). Not built. `scope-v1.md` lists Bills under "Later"; building it means moving it first.
+Status: **agreed** (2026-12-29). Step 1 is built: bills added by hand, what is due, and "Mark as paid".
 
 Bills answers two questions: **what is due soon, and has it been paid?** and **what do we pay again and again, and what does it cost?** It is its own LilyPad (`lilypads/bills`), turned on per Space, for personal and business Spaces.
 
@@ -56,13 +56,15 @@ A bank connection often brings only a few months of history, so yearly bills usu
 
 Worked out from transactions each time, so there is nothing to keep in step. A bill is **paid** when a transaction with its name appears from 7 days before the date to 7 days after (3 for weekly). A steady bill also needs an amount within a quarter of the usual one. One transaction pays one bill, once. Paying moves the next date on from the old date, so an early payment doesn't drift it.
 
-**Mark as paid** covers cash and accounts Pond doesn't see. "Not seen yet" is deliberately not "late": the bank may simply not have synced.
+"Not seen yet" is deliberately not "late": the bank may simply not have synced.
+
+**Mark as paid** covers cash and accounts Pond doesn't see. It offers an optional **confirmation number** (up to 60 characters), which can be added or corrected later. Each bill has a **Payments** list of every date marked paid, with its number, so it can be found at audit time. A payment found by matching will need the same field.
 
 ## Data
 
-- `lp_bills_bills`: `id`, `space_id`, `name`, `match_text`, `amount_cents` (positive), `amount_varies`, `every`, `next_date`, `account_id` (optional), `paused`, timestamps.
+- `lp_bills_bills`: `id`, `space_id`, `name`, `amount_cents` (positive), `amount_varies`, `every`, `next_date` (the oldest date not yet paid), `anchor_day` (so the 31st returns after February), `paused`, timestamps. `match_text` and an optional `account_id` come with paid matching.
 - `lp_bills_dismissed`: `space_id`, `match_text`. "Not a bill" stays said.
-- `lp_bills_marks`: `bill_id`, `due_date`. Only the manual "Mark as paid".
+- `lp_bills_marks`: `bill_id`, `due_date`, `amount_cents`, `paid_date`, `confirmation` (optional). Only the manual "Mark as paid". Only a bill's latest one can be undone.
 
 
 Permissions: `transactions:read`, `accounts:read`, `spaces:read`. It reads through `ctx.core`, so no core tables and no core changes are expected. If the plugin API turns out to be short of something, that is proposed separately.

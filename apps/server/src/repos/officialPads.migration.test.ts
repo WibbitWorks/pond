@@ -35,6 +35,8 @@ describe('official LilyPad migrations on SQLite', () => {
     expect(added.every((t) => t.startsWith('lp_'))).toBe(true)
     expect(added).toEqual(
       expect.arrayContaining([
+        'lp_bills_bills',
+        'lp_bills_marks',
         'lp_business_profile',
         'lp_business_deductions',
         'lp_business_people',
