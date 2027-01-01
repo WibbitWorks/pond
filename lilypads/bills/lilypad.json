@@ -1,0 +1,12 @@
+{
+  "id": "bills",
+  "name": "Bills",
+  "version": "1.0.0",
+  "author": "WibbitWorks",
+  "license": "AGPL-3.0-only",
+  "description": "Keep your bills in one place: what is due soon, what has been paid, and what they cost a month and a year.",
+  "pondApi": "^1.0",
+  "spaceTypes": ["personal", "business"],
+  "permissions": ["transactions:read", "accounts:read", "spaces:read"],
+  "settings": []
+}

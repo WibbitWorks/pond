@@ -21,6 +21,7 @@ COPY packages/sdk/package.json packages/sdk/
 COPY lilypads/template/package.json lilypads/template/
 COPY lilypads/personal/package.json lilypads/personal/
 COPY lilypads/business/package.json lilypads/business/
+COPY lilypads/bills/package.json lilypads/bills/
 # Files arrive with the permissions they have in the folder being built, and Pond runs as a user
 # who doesn't own them. So each stage that copies files in makes them readable by everyone.
 RUN chmod -R a+rX .
@@ -52,6 +53,8 @@ COPY lilypads/personal/tsconfig.json lilypads/personal/lilypad.json lilypads/per
 COPY lilypads/personal/src lilypads/personal/src
 COPY lilypads/business/tsconfig.json lilypads/business/lilypad.json lilypads/business/
 COPY lilypads/business/src lilypads/business/src
+COPY lilypads/bills/tsconfig.json lilypads/bills/lilypad.json lilypads/bills/
+COPY lilypads/bills/src lilypads/bills/src
 RUN find . -name '*.test.ts' -delete && rm -rf apps/server/src/testing && chmod -R a+rX .
 
 FROM ${NODE_IMAGE}
